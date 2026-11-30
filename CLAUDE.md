@@ -12,7 +12,7 @@ before changing anything; update both in the same commit when a choice changes.
   (`tail.ts` works in BYTES and decodes only whole lines, so a read that ends inside a character never corrupts it;
   `follow.ts` walks `<root>/<project>/*.jsonl` and starts over when a file is replaced (new inode) or shrinks).
   On start, files quiet for 10 minutes are followed from their end (old history is not "now"); recent ones are read
-  (the last 256 KB of a big one); a file that appears later is read from its start. `files.ts` lists the logs and `follow.ts`
+  (the last 256 KB of a big one); a file that appears later is read from its start. `files.ts` lists the logs, `follow.ts` follows them and `read-range.ts`
   reads them with sync calls, so a look always returns (opened `O_NONBLOCK`; a pipe or other non-file is reported
   once as "not a regular file" and skipped); at most 8 MB of one file per look; a file that fails is reported once.
   `backlog.ts` + `health.ts`: stale = a followed log has had bytes past

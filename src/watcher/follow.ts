@@ -1,83 +1,10 @@
-import { closeSync, constants, fstatSync, openSync, readSync, type Stats, statSync } from "node:fs";
-import { type NightEvent, parseAgentMeta, parseLine } from "../parser/index.js";
+import type { Stats } from "node:fs";
+import { parseAgentMeta, parseLine } from "../parser/index.js";
 import { type LogFile, logFiles } from "./files.js";
 import { isQuiet, pathsToForget } from "./forget.js";
+import { readRange, statOrNull } from "./read-range.js";
 import { advance, committed, START, startAt, type TailState } from "./tail.js";
-
-/** Where an event came from: a key that is the same every time the same line is read, so a store can tell a repeat. */
-type Origin = { key: string };
-/** What a file looked like when the watcher last finished with it (kept by the store, handed back after a restart). */
-type FileMark = { ino: number; epoch: number; offset: number };
-
-type WatchOptions = {
-  /** Claude Code's projects folder (one sub-folder per project, one .jsonl log per session). */
-  root: string;
-  /** How often to look for new lines, in ms. Once a second keeps "Now" under the spec's 2 seconds. */
-  everyMs?: number;
-  /** On start, files changed within this window are read, so a running session shows at once. */
-  recentMs?: number;
-  /** A file bigger than this, when first seen, is read from its last `tailBytes` only (old history is not "now"). */
-  tailBytes?: number;
-  /** A throw here is reported, and that read is not saved: the same lines (same keys) come again on the next look. */
-  onEvent: (event: NightEvent, origin: Origin) => void;
-  /** Where a file got to last time: carry on from there (same file, not shorter) instead of guessing from its age. */
-  resume?: (path: string) => FileMark | null;
-  /** A file was read up to `offset` (the end of its last whole line): remember it. Called after its events, and not when one of them threw. */
-  onRead?: (path: string, mark: FileMark) => void;
-  onSkipped?: (count: number) => void;
-  /** A log was looked at and its read place is `offset` (bytes read, a half-written line too; a failed read too). */
-  onPlace?: (path: string, offset: number) => void;
-  /** Whole lines were read (any lines, events or not): the watcher is alive and keeping up. */
-  onLines?: (count: number) => void;
-  /** A problem that did not stop the watcher (an unreadable folder or file, a failing `onEvent`). */
-  onError?: (error: unknown) => void;
-  /** At most this many bytes of one file per look: a huge log is caught up over several looks, never read whole. */
-  chunkBytes?: number;
-  /** A followed file unchanged for this long is forgotten (and not followed again until it changes); unset: never. */
-  forgetAfterMs?: number;
-  /** The watcher dropped what it knew about `path` (gone from the folder, or quiet past `forgetAfterMs`). */
-  onForget?: (path: string) => void;
-};
-
-type Followed = { tail: TailState; ino: number; epoch: number };
-
-/** What one look at a session or agent log found: its complete new lines and where each one ends. */
-type Read = {
-  path: string;
-  ino: number;
-  epoch: number;
-  lines: string[];
-  ends: number[];
-  mark: FileMark | null;
-  /** Where the read started, to go back to when an event was not taken. */
-  from: TailState;
-};
-
-/** The bytes from `from` to `to`; fewer when the file shrank meanwhile (never zero padding). Sync, so a read always
- * returns (decisions.md); read only (Lens never writes to Claude Code's files) and non-blocking, so a pipe with no
- * writer can never freeze Lens. */
-function readRange(path: string, from: number, to: number): Buffer {
-  const fd = openSync(path, constants.O_RDONLY | constants.O_NONBLOCK);
-  try {
-    // Before the empty-range shortcut: a pipe has size 0, so a shortcut taken first would never see it.
-    if (!fstatSync(fd).isFile()) throw new Error("not a regular file");
-    if (to <= from) return Buffer.alloc(0);
-    const buf = Buffer.alloc(to - from);
-    const bytesRead = readSync(fd, buf, 0, buf.length, from);
-    return buf.subarray(0, bytesRead);
-  } finally {
-    closeSync(fd);
-  }
-}
-
-/** A file's facts, or null when it is gone. */
-function statOrNull(path: string): Stats | null {
-  try {
-    return statSync(path);
-  } catch {
-    return null;
-  }
-}
+import type { Followed, Read, WatchOptions } from "./watch-types.js";
 
 /** Follows every session log under `root`; returns a function that stops it. */
 export function watchLogs(opts: WatchOptions): () => void {
