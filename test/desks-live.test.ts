@@ -6,7 +6,9 @@ import { deskById, deskOf, NOW, RESET, SESSION, until, useDeskLogs } from "./des
 
 // Motherboard's Desks (issue 15), as the logs change: tokens counted once, and who waits for the owner.
 const logs = useDeskLogs();
-const STOPPED = `usage_limit, resets ${new Date(RESET * 1000).toISOString()}`;
+const resetAt = new Date(RESET * 1000);
+const two = (n: number) => String(n).padStart(2, "0");
+const STOPPED = `Paused: usage limit, resumes ${two(resetAt.getHours())}:${two(resetAt.getMinutes())}`;
 
 describe("a desk's tokens stay true when logs are read again", () => {
   const totals = async () => {
