@@ -142,8 +142,25 @@ export class DeskLog {
 
 type Seated = { desk: Desk; lastAt: string };
 
-/** The board's words for why it stopped; the steps are the one place the contract has for them. */
-const stopLine = (t: Trouble) => (t.resetsAt ? `${t.reason}, resets ${t.resetsAt}` : t.reason);
+/**
+ * Plain words for why an agent stopped. The page keeps the same table (`WHY` in src/web/client-end.ts); the store may
+ * not import web, so a test keeps the two equal.
+ */
+export const STOP_WORDS: Record<Trouble["reason"], string> = {
+  usage_limit: "Paused: usage limit",
+  connection: "Waiting on Claude: connection trouble",
+  login: "Logged out: run /login in Claude Code",
+  api: "Stopped: an API error",
+};
+
+/** The contract has no field for why a desk waits, so the reason goes out as its newest step, with the reset in local time. */
+function stopLine(t: Trouble): string {
+  const words = STOP_WORDS[t.reason] ?? STOP_WORDS.api;
+  const reset = t.resetsAt ? new Date(t.resetsAt) : null;
+  if (!reset || Number.isNaN(reset.getTime())) return words;
+  const two = (n: number) => String(n).padStart(2, "0");
+  return `${words}, resumes ${two(reset.getHours())}:${two(reset.getMinutes())}`;
+}
 
 /**
  * Text with the home folder shown as `~`, wherever it stands: a step keeps a command's program word and a search's raw

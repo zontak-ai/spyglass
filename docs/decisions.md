@@ -224,7 +224,7 @@ is made, in the same commit as the change. Rule 1 applies to every node: the rig
   finished agent shows as idle, as the spec says, so DONE TODAY stays empty for now. **Replaced in part 2026-11-17**
   ("Pipelines removed"): no pipeline desks, so `ticket` is never sent.
 - **Why it waits goes in `steps`.** `state: "waits"` says that it waits; the contract has no reason field, so a stopped
-  agent's newest step is the board's word plus the reset time (`usage_limit, resets <time>`). A question needs none:
+  agent's newest step is the page's plain words plus the reset as local time (`Paused: usage limit, resumes HH:MM`). The words are the page's `WHY`, copied into the store and kept equal by a test. A question needs none:
   its newest step is already `AskUserQuestion`.
 - **The Agents tab is checked by hand after merge** (the owner, 2026-10-31). Not done yet: board-kit is not a package
   here and `view-agents.ts` needs its `agents.ts` and `view-html.ts`, which were neither copied nor read, so nothing so
