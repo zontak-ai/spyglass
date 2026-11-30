@@ -340,7 +340,7 @@ Forge was Day Shift; the identifiers (`store/day-shift.ts`, `DayShiftAgents`) an
 - **Why.** The Mac's error log had 843 "no answer after 120 s" lines while the libuv workers sat idle: a read's
   wake-up was lost, not a thread held. Passing a stuck file over never helped, because the next reads waited the same
   way. The listing (`watcher/files.ts`) was already sync and never got stuck.
-- **Choice.** `watcher/follow.ts` opens, fstats and reads each log with sync calls (`openSync` with
+- **Choice.** `watcher/read-range.ts` opens, fstats and reads each log with sync calls (`openSync` with
   `O_RDONLY | O_NONBLOCK`, `fstatSync`, `readSync`), in one helper, `readRange`, used by the log reader and the agent
   description reader. A path that is not a regular file (a pipe, a device) is reported once ("not a regular file")
   and skipped; `O_NONBLOCK` keeps the open of a pipe with no writer from freezing Lens. A log read that fails is
