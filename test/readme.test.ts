@@ -32,6 +32,10 @@ describe("the README a stranger reads first", () => {
     expect(README).not.toContain(word);
   });
 
+  it("links Forge's setup guide", () => {
+    expect(README).toContain("https://github.com/zontak-ai/forge/blob/main/SETUP-WITH-CLAUDE.md");
+  });
+
   it("points strangers at the zontak-ai repo", () => {
     expect(README).toContain("https://github.com/zontak-ai/spyglass");
     const pkg = JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8"));

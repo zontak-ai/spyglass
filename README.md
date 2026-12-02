@@ -154,6 +154,7 @@ node scripts/demo-board.mjs      # Spyglass on invented demo data (the screensho
 - [docs/SPEC.md](docs/SPEC.md): what it is, what is in and out, and the scenarios that prove it.
 - [docs/decisions.md](docs/decisions.md): the decision tree, every choice and why.
 - [CLAUDE.md](CLAUDE.md): how the code is laid out and the rules it keeps.
+- [Set it up with Claude](https://github.com/zontak-ai/forge/blob/main/SETUP-WITH-CLAUDE.md): Forge's step-by-step setup guide.
 
 ## Name
 

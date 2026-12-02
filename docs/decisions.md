@@ -156,8 +156,8 @@ is made, in the same commit as the change. Rule 1 applies to every node: the rig
 
 ## Projects everywhere (ticket 8, 2026-10-24)
 
-- **The owner's problem:** "add the Loader project here too". All Loader work (folder `magsmith`) happened in sessions
-  started in another folder, and the board filed a session only under the folder it started in, so Loader never showed.
+- **The owner's problem:** "add the Bakery project here too". All Bakery work (folder `bakery`) happened in sessions
+  started in another folder, and the board filed a session only under the folder it started in, so Bakery never showed.
 - **Main-session steps are attributed per step, with the rule of ticket 7.** Each tool call is filed by the repositories
   its paths belong to (`parser/paths.ts`, `store/root.ts`; a worktree counts as its main repository). A call with no
   path stays with the session's own folder; a call that touches two repositories counts in both. A session therefore
@@ -166,12 +166,12 @@ is made, in the same commit as the change. Rule 1 applies to every node: the rig
   stays at home. **Pipelines (workflow runs) stay with the project the session started in**: their tickets are not
   split (a run is one unit). **Replaced 2026-11-17** ("Pipelines removed").
 - **A fixed project list on the start page** (`store/pinned.ts`). `~/.nightshift/projects.json` is a list of
-  `{ path, name }`; it is created with four defaults when missing (Loader = `~/Projects/magsmith`, UseHourly,
+  `{ path, name }`; it is created with four defaults when missing (Bakery = `~/Projects/bakery`, UseHourly,
   Sentinel, Lens). Pinned projects show even when idle (dimmer, after the busy ones, kept in file order). Other
   git repositories directly under `~/Projects` with Claude activity in the last 30 days are added by themselves, and
   any other project that is busy right now stays visible. To remove an auto-added repo, add
   `{ "path": "~/Projects/x", "hide": true }` to the file (the file is never rewritten after it exists).
-  The display name is for people (tile and board title); the board address keeps the folder name (`/magsmith`).
+  The display name is for people (tile and board title); the board address keeps the folder name (`/bakery`).
   Each tile shows the last active time (from the history), agents and tickets working, and the open tickets of the
   newest pipeline run. "Busy" = a working ticket or agent, or a step in the last 10 minutes. **Replaced 2026-11-17**
   ("Pipelines removed"): a tile counts working agents only, and "busy" = a working agent or a recent step.
@@ -189,7 +189,7 @@ is made, in the same commit as the change. Rule 1 applies to every node: the rig
   running". The address (`NIGHTSHIFT_NIGHTWATCH_URL`, default `http://localhost:4500`) must be this computer; anything
   else is ignored with one warning. `watch/model.ts` reads the state defensively (a field of the wrong type is left out,
   nothing throws), because Sentinel is another project whose shapes may change.
-  - **Site to project:** `watchSite` on a line of `projects.json` (`""` = none); default `magsmith` = `loader`,
+  - **Site to project:** `watchSite` on a line of `projects.json` (`""` = none); default `bakery` = `bakery`,
     `usehourly` = `usehourly`. A site Sentinel does not list shows a plain note.
   - **Light** = the worst tile level of the site (problem = red, warn = amber, ok = green); tiles that are idle (not
     connected yet) do not count against it. **Release** = the Deploys tile (its figure, age and reason).
