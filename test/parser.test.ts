@@ -67,7 +67,8 @@ describe("one-line summaries", () => {
     ["Write", { file_path: "/elsewhere/notes.md" }, "Writing notes.md"],
     ["Bash", { command: "npm   run ci" }, "Running npm run ci"],
     ["Bash", { command: "git push origin main" }, "Running git push"],
-    ["Bash", { command: 'curl -H "Authorization: Bearer abcdefghijklmnop" https://api.example.com' }, "Running curl"],
+    // FAKE: an invented token, so a secret scanner and a reader both know it is not real.
+    ["Bash", { command: 'curl -H "Authorization: Bearer FAKE-test-token" https://api.example.com' }, "Running curl"],
     ["Bash", { command: "API_KEY=abc123 node deploy.js" }, "Running node deploy.js"],
     // rules-ok: TODO here is search text in a test, not a note
     ["Grep", { pattern: "TODO" }, "Searching for TODO"],

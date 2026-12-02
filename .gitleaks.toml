@@ -1,0 +1,9 @@
+title = "Spyglass gitleaks config"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Invented test data: the sample logs in test/fixtures and values marked FAKE"
+paths = ['''^test/fixtures/''']
+regexes = ['''FAKE''']
