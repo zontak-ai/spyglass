@@ -28,7 +28,7 @@ before changing anything; update both in the same commit when a choice changes.
   keep window: `Board.forget` runs hourly and the watcher forgets gone or quiet files (decisions.md).
   A file that was replaced (new inode) or cut short gets a new `epoch`, so its lines are new, not repeats.
 - `src/server/`: `/events` (Server-Sent Events, one `event: <kind>` frame per event), `/health` (the engine's
-  `health()`: `lastLineAt`, `lastChangeAt`, `unreadSince`, 503 when stale), later `/state`; binds
+  `health()`: `lastLineAt`, `lastChangeAt`, `unreadSince`, `history` (`on`/`off`), 503 when stale), later `/state`; binds
   127.0.0.1 only and answers only a `Host` of `127.0.0.1:<port>` or `localhost:<port>` (DNS rebinding), no CORS;
   a page that stops reading is dropped past 1 MB waiting. `res.write()` there is a network write, which the
   disk-write rule allows. The terminal view prints control characters from logs as `�` (no escape injection).

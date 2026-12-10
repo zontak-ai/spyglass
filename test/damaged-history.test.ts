@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { type Engine, startEngine } from "../src/engine.js";
+import { startServer } from "../src/server/index.js";
 import { History } from "../src/store/index.js";
 import { HOUR_MS, seen, step } from "./board-events.js";
 
@@ -110,5 +111,42 @@ describe("a developer's history file is damaged", () => {
 
     vi.advanceTimersByTime(HOUR_MS);
     expect(errors).toHaveLength(2);
+  });
+});
+
+/** What a monitor gets from `GET /health` on a real server in front of this engine. */
+const askHealth = async (running: Engine) => {
+  const server = await startServer(0, { view: () => ({}), projects: () => [], health: () => running.health() });
+  try {
+    const res = await fetch(`http://127.0.0.1:${server.port}/health`);
+    return { status: res.status, body: (await res.json()) as Record<string, unknown> };
+  } finally {
+    await server.close();
+  }
+};
+
+describe("/health says whether the history file is in use", () => {
+  it('says history "on" when the history file works', async () => {
+    const { root, dbPath } = newDir();
+    engine = startEngine({ root, dbPath });
+
+    const { status, body } = await askHealth(engine);
+
+    expect(status).toBe(200);
+    expect(body).toMatchObject({ ok: true, status: "ok", history: "on" });
+  });
+
+  it('says history "off", and still ok, when it runs without its damaged history file', async () => {
+    const { root, dbPath } = newDir();
+    zeroedHistory(dbPath);
+    const errors: string[] = [];
+    engine = startEngine({ root, dbPath, onError: errorsInto(errors) });
+
+    const { status, body } = await askHealth(engine);
+
+    expect(status).toBe(200);
+    expect(body).toMatchObject({ ok: true, status: "ok", history: "off" });
+    for (const key of ["lastLineAt", "lastChangeAt", "unreadSince"]) expect(body).toHaveProperty(key);
+    expect(errors).toEqual([expect.stringMatching(/history unavailable/)]);
   });
 });
