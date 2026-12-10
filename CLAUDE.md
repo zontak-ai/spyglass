@@ -14,7 +14,8 @@ before changing anything; update both in the same commit when a choice changes.
   On start, files quiet for 10 minutes are followed from their end (old history is not "now"); recent ones are read
   (the last 256 KB of a big one); a file that appears later is read from its start. `files.ts` lists the logs, `follow.ts` follows them and `read-range.ts`
   reads them with sync calls, so a look always returns (opened `O_NONBLOCK`; a pipe or other non-file is reported
-  once as "not a regular file" and skipped); at most 8 MB of one file per look; a file that fails is reported once.
+  once as "not a regular file" and skipped); at most 8 MB of one file per look; a file that fails is reported once
+  and does not count as unread (`onUnreadable` drops it from the backlog).
   `backlog.ts` + `health.ts`: stale = a followed log has had bytes past
   the watcher's read place (`onPlace`) for 30 min at the same place (a touched log is not work); its `watchdog` makes
   the CLI write one line and SIGKILL itself on the first stale check (every minute; a plain `process.exit` is not trusted

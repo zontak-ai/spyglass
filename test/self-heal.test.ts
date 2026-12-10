@@ -3,6 +3,7 @@
 // These scenarios keep both fixed: stale means bytes that wait unread, and a stale Lens really dies.
 import { type ChildProcess, execFileSync, spawn } from "node:child_process";
 import {
+  appendFileSync,
   chmodSync,
   closeSync,
   mkdirSync,
@@ -148,24 +149,50 @@ describe("the engine's /health", () => {
     expect((await fetch(`http://127.0.0.1:${server.port}/health`)).status).toBe(200);
   });
 
-  it.skipIf(!canLock)("says stale (503) when a log Lens placed gets bytes it cannot read", async () => {
+  it.skipIf(!canLock)(
+    "stays ok (200) when a log Lens placed gets bytes it cannot read, and names it once",
+    async () => {
+      const log = setup();
+      const errors: string[] = [];
+      const onError = (e: unknown) => errors.push(e instanceof Error ? e.message : String(e));
+      const engine = startEngine({ root: dir, dbPath: ":memory:", everyMs: 10, staleMs: 300, onError });
+      stops.push(engine.stop);
+      writeFileSync(log, line("t1", "a.ts"));
+      expect(await until(() => engine.health().lastLineAt !== null)).toBe(true);
+      const fd = openSync(log, "a"); // the session keeps its file open and goes on writing
+      chmodSync(log, 0); // but Lens can no longer open it
+      writeSync(fd, line("t2", "b.ts"));
+      closeSync(fd);
+      const named = () => errors.filter((m) => m.startsWith(`${log}: `));
+      expect(await until(() => named().length > 0)).toBe(true);
+      await wait(300); // many more looks, each one failing again
+      const later = Date.now() + 1_000; // well past the stale window
+      expect(engine.health(later)).toMatchObject({ ok: true, status: "ok", unreadSince: null });
+      expect(engine.unread()).toBeNull();
+      const server = await startServer(0, { view: () => ({}), projects: () => [], health: () => engine.health(later) });
+      stops.push(() => void server.close());
+      expect((await fetch(`http://127.0.0.1:${server.port}/health`)).status).toBe(200);
+      expect(named()).toHaveLength(1);
+      chmodSync(log, 0o600);
+    },
+  );
+
+  it("says stale (503) when a readable log gets bytes Lens has not looked at for the window", async () => {
     const log = setup();
-    const engine = startEngine({ root: dir, dbPath: ":memory:", everyMs: 10, staleMs: 300 });
+    // One look at the start, the next not for a minute.
+    const engine = startEngine({ root: dir, dbPath: ":memory:", everyMs: 60_000, staleMs: 100 });
     stops.push(engine.stop);
     writeFileSync(log, line("t1", "a.ts"));
     expect(await until(() => engine.health().lastLineAt !== null)).toBe(true);
-    const fd = openSync(log, "a"); // the session keeps its file open and goes on writing
-    chmodSync(log, 0); // but Lens can no longer open it
-    writeSync(fd, line("t2", "b.ts"));
-    closeSync(fd);
-    expect(await until(() => engine.health().unreadSince !== null)).toBe(true);
-    expect(await until(() => !engine.health().ok)).toBe(true);
-    expect(engine.health()).toMatchObject({ ok: false, status: "stale" });
+    appendFileSync(log, line("t2", "b.ts"));
+    const t = Date.now();
+    engine.health(t);
+    const later = () => engine.health(t + 1_000);
+    expect(later()).toMatchObject({ ok: false, status: "stale" });
     expect(engine.unread()?.path).toBe(log);
-    const server = await startServer(0, { view: () => ({}), projects: () => [], health: () => engine.health() });
+    const server = await startServer(0, { view: () => ({}), projects: () => [], health: later });
     stops.push(() => void server.close());
     expect((await fetch(`http://127.0.0.1:${server.port}/health`)).status).toBe(503);
-    chmodSync(log, 0o600);
   });
 });
 
@@ -225,11 +252,28 @@ describe.skipIf(!canLock)("the built command heals itself", () => {
   it("kills itself within 5 s once a log's bytes sit unread past the window", async () => {
     const { child, out, log } = await startLens();
     writeFileSync(log, line("t1", "a.ts"));
-    chmodSync(log, 0); // bytes Lens can never read
+    // Grows faster than the command looks (once a second), so bytes always wait past its read place.
+    const writer = setInterval(() => appendFileSync(log, line("t2", "b.ts")), 50);
+    stops.push(() => clearInterval(writer));
     const exit = await exitWithin(child, 5_000);
+    clearInterval(writer);
     expect(out.stderr).toContain("has unread bytes since");
     expect(out.stderr).toContain("s1.jsonl");
     expect(exit).toEqual({ code: null, signal: "SIGKILL" });
+  }, 60_000);
+
+  it("keeps running when a log it cannot read gets bytes, and names it once", async () => {
+    const { child, out, log } = await startLens();
+    writeFileSync(log, line("t1", "a.ts"), { mode: 0o200 }); // locked from the first moment: no look can read it
+    const named = () => out.stderr.split("\n").filter((l) => l.includes("s1.jsonl: "));
+    expect(await until(() => named().length > 0, 5_000)).toBe(true);
+    await wait(300 + 3 * 100); // the stale window plus three watchdog ticks
+    expect({ code: child.exitCode, signal: child.signalCode }).toEqual({ code: null, signal: null });
+    expect(out.stderr).not.toContain("has unread bytes");
+    expect(named()).toHaveLength(1);
+    chmodSync(log, 0o600);
+    child.kill("SIGTERM");
+    expect(await exitWithin(child, 5_000)).not.toBeNull();
   }, 60_000);
 
   it("keeps running when a log it has read is only touched", async () => {

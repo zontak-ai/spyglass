@@ -23,8 +23,10 @@ export type WatchOptions = {
   /** A file was read up to `offset` (the end of its last whole line): remember it. Called after its events, and not when one of them threw. */
   onRead?: (path: string, mark: FileMark) => void;
   onSkipped?: (count: number) => void;
-  /** A log was looked at and its read place is `offset` (bytes read, a half-written line too; a failed read too). */
+  /** A log was looked at and its read place is `offset` (bytes read, a half-written line too). */
   onPlace?: (path: string, offset: number) => void;
+  /** A read of `path` failed: it is reported once through `onError` and is not counted as unread work until it reads again. */
+  onUnreadable?: (path: string) => void;
   /** Whole lines were read (any lines, events or not): the watcher is alive and keeping up. */
   onLines?: (count: number) => void;
   /** A problem that did not stop the watcher (an unreadable folder or file, a failing `onEvent`). */

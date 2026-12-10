@@ -158,12 +158,11 @@ describe("/health tells the truth", () => {
   it("says stale (503) when a log's new bytes sit unread for the window, with the time of the last line", async () => {
     const project = setup();
     const log = join(project, "s1.jsonl");
-    const engine = startEngine({ root: dir, dbPath: ":memory:", everyMs: 10, staleMs: 300 });
+    const engine = startEngine({ root: dir, dbPath: ":memory:", everyMs: 60_000, staleMs: 300 });
     stops.push(engine.stop);
     writeFileSync(log, toolUse("t1", "a.ts"));
     expect(await until(() => engine.health().lastLineAt !== null)).toBe(true);
     const lastLineAt = engine.health().lastLineAt;
-    chmodSync(log, 0o200); // write only: from now on Lens cannot read it, but the session goes on writing
     const server = await startServer(0, { view: () => ({}), projects: () => [], health: () => engine.health() });
     stops.push(() => void server.close());
     for (let i = 0; i < 8; i++) {
@@ -178,7 +177,6 @@ describe("/health tells the truth", () => {
     expect(body).toMatchObject({ ok: false, status: "stale", lastLineAt });
     expect(Date.parse(String(body.lastChangeAt))).toBeGreaterThan(Date.parse(String(lastLineAt)));
     expect(Date.parse(String(body.unreadSince))).toBeGreaterThan(Date.parse(String(lastLineAt)));
-    chmodSync(log, 0o600);
   });
 
   it("says ok on a quiet computer: nothing read for hours, but nothing waits to be read either", async () => {
@@ -223,7 +221,7 @@ describe("a stale Lens is restarted, not left frozen", () => {
   it("calls for a restart once when lines stop coming while a session keeps writing", async () => {
     const project = setup();
     const log = join(project, "s1.jsonl");
-    const engine = startEngine({ root: dir, dbPath: ":memory:", everyMs: 10, staleMs: 300 });
+    const engine = startEngine({ root: dir, dbPath: ":memory:", everyMs: 60_000, staleMs: 300 });
     stops.push(engine.stop);
     writeFileSync(log, toolUse("t1", "a.ts"));
     expect(await until(() => engine.health().lastLineAt !== null)).toBe(true);
@@ -235,7 +233,6 @@ describe("a stale Lens is restarted, not left frozen", () => {
         20,
       ),
     );
-    chmodSync(log, 0o200); // Lens can no longer read the log, but the session goes on writing
     for (let i = 0; i < 10; i++) {
       appendFileSync(log, toolUse(`t${i + 2}`, "b.ts"));
       await wait(60);
@@ -244,7 +241,6 @@ describe("a stale Lens is restarted, not left frozen", () => {
     await wait(100);
     expect(fired).toHaveLength(1); // once: the CLI exits on the first call, it is never asked twice
     expect(fired[0]).toMatchObject({ ok: false, status: "stale", lastLineAt: engine.health().lastLineAt });
-    chmodSync(log, 0o600);
   });
 
   it("never calls on a computer that is simply quiet, nor while lines keep coming", async () => {
