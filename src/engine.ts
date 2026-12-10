@@ -91,6 +91,7 @@ export function startEngine(options: EngineOptions): Engine {
       lastLineMs = Date.now();
     },
     onPlace: backlog.place,
+    onUnreadable: backlog.forget,
     forgetAfterMs: keepMs,
     onForget: backlog.forget,
     ...(onError ? { onError } : {}),

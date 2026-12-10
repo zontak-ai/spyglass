@@ -20,6 +20,7 @@ export function watchLogs(opts: WatchOptions): () => void {
     onRead,
     onLines,
     onPlace,
+    onUnreadable,
     chunkBytes = 8_000_000,
     forgetAfterMs,
     onForget,
@@ -113,10 +114,10 @@ export function watchLogs(opts: WatchOptions): () => void {
     } catch (error) {
       reportOnce(path, error); // and try again on the next look
     }
-    // Keep the place chosen even when the read failed: a retry must not start the file over from its top.
+    // Keep the place for the retry (never start the file over), but it is not unread work: a restart cannot fix it.
     if (!chunk) {
       files.set(path, { tail, ino: info.ino, epoch });
-      safely(() => onPlace?.(path, tail.offset));
+      safely(() => onUnreadable?.(path));
       return null;
     }
     unsay(path); // it reads again

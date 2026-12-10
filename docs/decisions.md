@@ -4,6 +4,15 @@ Every choice that shapes the project, as a tree: a question, the branch taken, w
 marked **OPEN** waits for an answer; answering it can change the branches under it. Claude adds a node whenever a choice
 is made, in the same commit as the change. Rule 1 applies to every node: the right fit for the job, not habit.
 
+## An unreadable log is reported, not counted as unread (2026-12-10)
+
+- **Why.** One log Spyglass could not read (rights, a broken file) made `/health` stale and restarted Spyglass every
+  30 minutes, forever, and no restart fixed it.
+- **The rule.** A failed read calls `onUnreadable`, which the engine wires to `backlog.forget`: the log is reported once
+  and does not count as unread work. The watcher keeps its place for the retry at each look; the first read that works
+  tracks it again with a fresh clock.
+- **Trade.** A log that is never readable gets no 503, only the one error line.
+
 ## Spyglass: the public name (2026-11-21)
 
 - **The owner's pick (2026-11-21):** the public name is Spyglass. Theia was the first idea, but Eclipse Theia already
@@ -361,8 +370,8 @@ Forge was Day Shift; the identifiers (`store/day-shift.ts`, `DayShiftAgents`) an
   `process.exit()`, which waited in `uv_thread_join` on the stuck file threads; the process stayed alive 13 h with its
   port closed, so launchd never started a new one.
 - **Stale = bytes nobody read.** The watcher reports each log's read place (`onPlace`: bytes read, a half-written
-  last line included, also after a failed read). `watcher/backlog.ts` stats the placed logs (sync) on each health
-  check: a log is unread when its size is past its read place. It keeps since when per log, reset when the place
+  last line included; since 2026-12-10 a failed read drops the log instead, top entry). `watcher/backlog.ts` stats
+  the placed logs (sync) on each health check: a log is unread when its size is past its read place. It keeps since when per log, reset when the place
   moves (catching up a backlog is not stale) and cleared when all is read; a gone log is dropped. Stale = the oldest
   unread log has waited more than 30 minutes. `/health` adds `unreadSince`; `lastLineAt` and `lastChangeAt` stay for
   monitors but decide nothing.
@@ -370,8 +379,8 @@ Forge was Day Shift; the identifiers (`store/day-shift.ts`, `DayShiftAgents`) an
   writes one line (`<file, home as ~> has unread bytes since <ISO> (last line read <ISO or the start>)`) with
   `process.stderr.write(line, cb)` and sends itself SIGKILL in `cb`; a 1 s timer sends it too in case the callback
   never comes. No `server.close()`, no `process.exit()` on this path. SIGINT/SIGTERM still close gracefully.
-- **Trades.** A log Lens can never read (permissions, a broken file) now restarts Lens every 30 minutes; a restart
-  cannot fix that, but each restart's line names the file. SIGKILL skips pending work: the history is committed per
+- **Trades.** A log Lens can never read (permissions, a broken file) is reported once and does not restart Lens
+  (since 2026-12-10, top entry). SIGKILL skips pending work: the history is committed per
   read, so at most the last read is read again, and `INSERT OR IGNORE` makes that harmless. The exit is now
   killed-by-signal, not 1; launchd `KeepAlive` restarts both, and run by hand the shell shows "Killed".
 - **Known limit.** A log that appears and whose very first read hangs is never placed, so it is not tracked. In the
@@ -408,7 +417,8 @@ Forge was Day Shift; the identifiers (`store/day-shift.ts`, `DayShiftAgents`) an
   (8 MB) of one file are read per look, so a huge backlog is caught up over several looks and never held whole.
   A file that failed keeps the place chosen for it, so a retry never reads its old history as new.
 - **Known limit (no longer holds).** Since 2026-11-17 stale is per file: one log whose bytes stay unread for 30
-  minutes (unreadable, stuck) does make `/health` stale and restarts Lens, even while the others are read.
+  minutes does make `/health` stale and restarts Lens, even while the others are read. Since 2026-12-10 a log whose
+  reads fail is left out (top entry).
 
 ## Lens: ready for strangers (2026-11-06)
 
