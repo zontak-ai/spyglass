@@ -68,8 +68,9 @@ is made, in the same commit as the change. Rule 1 applies to every node: the rig
   - **History = the event log (ticket 6, 2026-10-24).** The board is built from events alone, so the file stores the events
     (idempotent by file + inode + epoch + line end) and each file's offset; sessions, background agents, steps and
     tickets are rebuilt by replay, not kept in tables of their own that could drift from the events. Retention removes
-    whole sessions quiet for 30 days (`NIGHTSHIFT_KEEP_DAYS`). If the file cannot be opened, Lens runs without
-    history and says so.
+    whole sessions quiet for 30 days (`NIGHTSHIFT_KEEP_DAYS`). If the file cannot be opened, pruned or replayed (for
+    example damaged pages), Lens reports it once, writes nothing more to the file and runs without history until the
+    next start; a failed hourly prune is reported and tried again the next hour.
   - **Memory is bounded by the same keep window (issue 45, 2026-11-22).** At start-up the prune runs before the replay,
     so a month-old session is never loaded; every hour `Board.forget` drops sessions, agents and desk marks (with their
     places and token maps) quiet past `keepDays`, the watcher forgets files gone from the folder or unchanged that long
