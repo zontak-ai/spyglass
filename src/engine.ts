@@ -16,11 +16,12 @@ type EngineOptions = {
   onNew?: (event: NightEvent) => void;
   onError?: (error: unknown) => void;
 };
+type HistoryState = "on" | "off";
 export type Engine = {
   board: Board;
   history: History;
-  /** For `/health`: when a line was last read, and whether Lens has fallen behind the logs. */
-  health: (nowMs?: number) => Health;
+  /** For `/health`: when a line was last read, whether Lens has fallen behind the logs, and whether the history file is in use. */
+  health: (nowMs?: number) => Health & { history: HistoryState };
   /** The log whose unread bytes waited longest at the last health check, or null (for the watchdog's error line). */
   unread: () => { path: string; sinceMs: number } | null;
   stop: () => void;
@@ -39,7 +40,7 @@ function openHistory({
   dbPath: string;
   keepDays: number;
   onError: EngineOptions["onError"];
-}): { history: History; board: Board } {
+}): { history: History; board: Board; historyState: HistoryState } {
   let history: History | undefined;
   try {
     history = new History(dbPath);
@@ -47,7 +48,7 @@ function openHistory({
     // A damaged file can open fine and only fail here, when its pages are first read.
     history.prune(keepDays);
     history.replay((event) => board.apply(event));
-    return { history, board };
+    return { history, board, historyState: "on" };
   } catch (error) {
     try {
       history?.close();
@@ -56,7 +57,7 @@ function openHistory({
     }
     onError?.(new Error(`history unavailable (${messageOf(error)}); running without it`));
     // A new board: a replay that stopped half way must leave nothing behind.
-    return { history: new History(":memory:"), board: new Board() };
+    return { history: new History(":memory:"), board: new Board(), historyState: "off" };
   }
 }
 
@@ -70,7 +71,7 @@ export function startEngine(options: EngineOptions): Engine {
   const backlog = backlogTracker();
   let unread: { path: string; sinceMs: number } | null = null;
   let lastLineMs: number | null = null;
-  const { history, board } = openHistory({ dbPath, keepDays, onError });
+  const { history, board, historyState } = openHistory({ dbPath, keepDays, onError });
   const keepMs = keepDays * DAY_MS;
   // Memory stays bounded: what has been quiet longer than the keep window is neither replayed nor kept. A session
   // whose own events are recent can still hold an agent quiet that long, so the board forgets after the replay too.
@@ -112,13 +113,14 @@ export function startEngine(options: EngineOptions): Engine {
     health: (nowMs = Date.now()) => {
       unread = backlog.check(nowMs);
       // newestChange only fills `lastChangeAt` for monitors: a touched log is not work, so it decides nothing.
-      return healthOf({
+      const verdict = healthOf({
         lastLineMs,
         newestChangeMs: newestChange(root),
         unreadSinceMs: unread?.sinceMs ?? null,
         nowMs,
         ...(staleMs ? { staleMs } : {}),
       });
+      return { ...verdict, history: historyState };
     },
     unread: () => unread,
     stop: () => {
