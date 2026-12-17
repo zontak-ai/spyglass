@@ -7,7 +7,7 @@ import { startEngine } from "./engine.js";
 import type { NightEvent } from "./parser/index.js";
 import { startServer } from "./server/index.js";
 import { keepDaysOf, readSettings } from "./settings.js";
-import { expand, loadPinned, projectTiles, repoOf } from "./store/index.js";
+import { expand, homeHider, loadPinned, projectTiles, repoOf } from "./store/index.js";
 import { terminalPrinter } from "./terminal.js";
 import { parseArgs, startBanner, usage } from "./usage.js";
 import { STALE_MS, WATCHDOG_EVERY_MS, watchdog } from "./watcher/index.js";
@@ -21,17 +21,13 @@ function settingMs(text: string | undefined, fallback: number): number {
   const ms = Number(text);
   return Number.isSafeInteger(ms) && ms > 0 ? ms : fallback;
 }
-/** A path with the home folder shown as `~`. */
-function hideHome(path: string): string {
-  const home = homedir();
-  return path.startsWith(home) ? `~${path.slice(home.length)}` : path;
-}
 
 async function start(): Promise<void> {
   const root = setting("LOGS") || join(homedir(), ".claude", "projects");
   const dataDir = setting("DATA") || join(homedir(), ".nightshift");
   const { days: keepDays, reason } = keepDaysOf(setting("KEEP_DAYS"));
   if (reason) console.error(`spyglass: ${reason}`);
+  const hideHome = homeHider(homedir());
   let publish: (event: NightEvent) => void = () => {};
   const print = terminalPrinter((id) => engine.board.agentLabel(id));
   const engine = startEngine({
