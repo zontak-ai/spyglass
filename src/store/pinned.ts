@@ -1,6 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import type { ProjectRow } from "./board.js";
+import { expand } from "./home.js";
 
 /**
  * One line of `~/.nightshift/projects.json`: a folder, the name to show, and `hide` to drop an auto-added repo.
@@ -14,9 +15,6 @@ export type Tile = ProjectRow & { name: string; active: boolean; pinned: boolean
 const AUTO_DAYS = 30;
 /** A project with a step this recently counts as busy even when no agent is running. */
 const BUSY_MS = 10 * 60_000;
-
-export const expand = (path: string, home: string): string =>
-  path === "~" ? home : path.startsWith("~/") ? join(home, path.slice(2)) : path;
 
 /** One line of the file; a line without a path is an error (the whole file is then ignored). */
 function parseLine(item: unknown): Pinned {

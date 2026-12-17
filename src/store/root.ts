@@ -1,6 +1,7 @@
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
+import { expand } from "./home.js";
 
 /** The repository a path belongs to: its main folder, and whether the path was in one of its linked worktrees. */
 export type RepoRoot = { root: string; worktree: boolean };
@@ -26,7 +27,7 @@ function mainOfWorktree(gitFile: string): string | null {
 }
 
 function lookup(path: string, home: string): RepoRoot | null {
-  const expanded = path === "~" ? home : path.startsWith("~/") ? join(home, path.slice(2)) : path;
+  const expanded = expand(path, home);
   if (!expanded.startsWith("/")) return null;
   // Claude Code's own worktrees live inside the main repo: the path alone says which one, even after it is removed.
   const inside = /^(.*?)\/\.claude\/worktrees\/[^/]+/.exec(expanded)?.[1];

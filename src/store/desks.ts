@@ -1,6 +1,7 @@
 import { basename } from "node:path";
 import type { NightEvent } from "../parser/index.js";
 import { type Parts, partsOf, type Source } from "./desk-parts.js";
+import { homeHider } from "./home.js";
 import { type Trouble, troubleFrom } from "./trouble.js";
 import { KEEP_MS, QUIET_MS } from "./workers.js";
 
@@ -160,16 +161,6 @@ function stopLine(t: Trouble): string {
   if (!reset || Number.isNaN(reset.getTime())) return words;
   const two = (n: number) => String(n).padStart(2, "0");
   return `${words}, resumes ${two(reset.getHours())}:${two(reset.getMinutes())}`;
-}
-
-/**
- * Text with the home folder shown as `~`, wherever it stands: a step keeps a command's program word and a search's raw
- * pattern. The name must end there, or a neighbouring folder whose name starts the same would pass for it.
- */
-function homeHider(home: string): (text: string) => string {
-  if (!home) return (text) => text;
-  const homeFolder = new RegExp(`${home.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\p{L}\\p{N}_-])`, "gu");
-  return (text) => text.replace(homeFolder, "~");
 }
 
 /** One desk, or null when it was quiet too long to count as live. */
