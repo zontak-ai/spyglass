@@ -1,5 +1,5 @@
 import { basename } from "node:path";
-import type { NightEvent } from "../parser/index.js";
+import { HANDBACK_TOOL, type NightEvent } from "../parser/index.js";
 import { type RootOf, repoRootOf } from "./root.js";
 import { type Trouble, troubleFrom } from "./trouble.js";
 
@@ -22,13 +22,13 @@ export type AgentRow = {
   lastAt: string;
   /** Working now. Not active and not `ended` = quiet: it may have been cut off, or wait for one long command. */
   active: boolean;
-  /** Its turn ended with an answer: the only proof that it finished. */
+  /** Its turn ended with an answer, or it handed its result back: the only proofs that it finished. */
   ended: boolean;
   /** What stopped it, when that is known. */
   trouble: Trouble | null;
   parent: string;
 };
-type Step = { id: string; what: string; ok: boolean | null };
+type Step = { id: string; what: string; handsBack: boolean; ok: boolean | null };
 type Vote = { n: number; worktree: boolean };
 type Worker = {
   agentId: string;
@@ -139,6 +139,7 @@ export class Workers {
     if (e.kind === "tool.result") {
       const step = w.recent.find((s) => s.id === e.toolUseId);
       if (step) step.ok = e.ok;
+      if (step?.handsBack && e.ok) w.ended = true;
       return step !== undefined;
     }
     if (e.kind !== "tool.use") return false;
@@ -146,7 +147,9 @@ export class Workers {
     w.trouble = null;
     w.step = e.summary;
     w.steps++;
-    w.recent = [...w.recent, { id: e.toolUseId, what: e.summary, ok: null }].slice(-RECENT);
+    w.recent = [...w.recent, { id: e.toolUseId, what: e.summary, handsBack: e.tool === HANDBACK_TOOL, ok: null }].slice(
+      -RECENT,
+    );
     w.startedAt ??= e.at || null;
     if (e.at > w.lastAt) w.lastAt = e.at;
     for (const root of new Set((e.paths ?? []).map((p) => this.rootOf(p)).filter((r) => r !== null))) {

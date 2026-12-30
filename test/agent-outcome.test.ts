@@ -80,6 +80,22 @@ describe("three agents are quiet for different reasons", () => {
     expect(count).toBe("none working");
   });
 
+  it("counts an agent as finished at once when it handed its result back, and not when that failed", async () => {
+    const handBack = (who: Who) =>
+      line(2, who, {
+        type: "assistant",
+        message: {
+          stop_reason: "tool_use",
+          content: [{ type: "tool_use", id: "h1", name: "SubagentHandback", input: {} }],
+        },
+      });
+    const who = { agentId: "ddd444" };
+    const good = await page([step(3, who, "s1", "npm test"), handBack(who), result(2, who, "h1", false)]);
+    expect([good.count, good.agents]).toEqual(["all finished", [`finished ${clock(2)}`]]);
+    const failed = await page([step(3, who, "s1", "npm test"), handBack(who), result(2, who, "h1", true)]);
+    expect(failed.count).toBe("1 agent working");
+  });
+
   it("does not count an agent as working once a refusal stopped it, and counts it again when it goes on", async () => {
     const who = { agentId: "bbb222" };
     const stopped = [step(3, who, "l1", "npm test"), refused(2, who, "authentication_failed")];
