@@ -14,11 +14,13 @@ const canFail = hasModes && process.getuid?.() !== 0;
 // A shared temp folder (like /tmp) belongs to another account: a file can be made in it, but it cannot be chmodded.
 const isTmpShared = canFail && statSync(tmpdir()).uid !== process.getuid?.();
 
+// Recent, so the keep window never prunes the fixtures as the calendar moves on.
+const RECENT = new Date(Date.now() - 60_000).toISOString();
 const line = (id: string, file: string) =>
   `${JSON.stringify({
     sessionId: "s1",
     cwd: "/work/demo-app",
-    timestamp: "2026-11-19T22:00:00.000Z",
+    timestamp: RECENT,
     type: "assistant",
     message: { content: [{ type: "tool_use", id, name: "Edit", input: { file_path: `/work/demo-app/${file}` } }] },
   })}\n`;

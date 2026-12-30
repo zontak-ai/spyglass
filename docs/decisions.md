@@ -4,6 +4,19 @@ Every choice that shapes the project, as a tree: a question, the branch taken, w
 marked **OPEN** waits for an answer; answering it can change the branches under it. Claude adds a node whenever a choice
 is made, in the same commit as the change. Rule 1 applies to every node: the right fit for the job, not habit.
 
+## The secret filter hides more forms, and stored rows pass it once more (2026-12-30, #99)
+
+- **Why.** It knew a named value only as `NAME=x`. `password: x`, a quoted JSON name, a sign-in in an address,
+  `--password x`, GitLab tokens and AWS secret keys with `/` or `+` went to the screen and into the history.
+- **Two lists of names.** Where prose cannot be meant (`NAME=x`, a quoted name) any name that contains such a word
+  counts. For `name: x` and `--name x` the name must end in one, so that `Author: Ann` and `tokens: 1200` stay.
+- **When in doubt it hides.** "Password: the mail is late" loses one word; a shown password costs more.
+- **Stored rows.** `REDACT_VERSION` goes up whenever the filter learns a form; on its next start the history passes every
+  row through the filter once (`PRAGMA user_version`), overwrites the old text and empties the `-wal` file. Tried on a
+  copy of a real history: 151,500 rows in half a second. The service log is not rewritten: its lines go with its age.
+- **Ruled out:** `user:pass@host` without a scheme (it looks like `cc:ann@example.com`), and `-p x` (it means a port as
+  often as a password).
+
 ## An unreadable log is reported, not counted as unread (2026-12-10)
 
 - **Why.** One log Spyglass could not read (rights, a broken file) made `/health` stale and restarted Spyglass every

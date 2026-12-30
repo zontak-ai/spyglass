@@ -1,7 +1,7 @@
 import { chmodSync, existsSync, mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import type { NightEvent } from "../parser/index.js";
+import { type NightEvent, REDACT_VERSION, redactEvent } from "../parser/index.js";
 
 /**
  * The history: every event the watcher found, in one SQLite file, plus where each log file was read up to. The board
@@ -77,6 +77,42 @@ export class History {
     this.db = new DatabaseSync(path);
     if (isFile) this.openFile(path);
     this.db.exec(SCHEMA);
+    this.cleanStored(isFile);
+  }
+
+  /**
+   * After the secret filter learned new forms, every stored row passes it once more (`user_version` remembers which
+   * filter it was). One transaction: cut off halfway, the next start does it again. `secure_delete` overwrites the old
+   * text, and the emptied -wal keeps no copy of it.
+   */
+  private cleanStored(isFile: boolean): void {
+    const done = Number((this.db.prepare("PRAGMA user_version").get() as { user_version: number }).user_version);
+    if (done >= REDACT_VERSION) return;
+    this.db.exec("PRAGMA secure_delete = ON; BEGIN IMMEDIATE;");
+    try {
+      const save = this.db.prepare("UPDATE events SET data = ? WHERE id = ?");
+      for (const { id, data } of this.dirtyRows()) save.run(data, id);
+      this.db.exec(`PRAGMA user_version = ${REDACT_VERSION}; COMMIT;`);
+    } catch (error) {
+      this.db.exec("ROLLBACK;");
+      throw error;
+    }
+    if (isFile) this.db.exec("PRAGMA wal_checkpoint(TRUNCATE);");
+  }
+
+  /** The stored rows the filter changes, with their new text; a damaged row is left as it is. */
+  private dirtyRows(): { id: number; data: string }[] {
+    const dirty: { id: number; data: string }[] = [];
+    for (const row of this.db.prepare("SELECT id, data FROM events ORDER BY id").iterate()) {
+      try {
+        const event = JSON.parse(String(row.data)) as NightEvent;
+        const clean = redactEvent(event);
+        if (clean !== event) dirty.push({ id: Number(row.id), data: JSON.stringify(clean) });
+      } catch {
+        // a damaged row is never shown either
+      }
+    }
+    return dirty;
   }
 
   /** WAL for a file on disk, then the private modes; the database is closed again when they cannot be set. */
