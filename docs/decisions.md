@@ -8,14 +8,15 @@ is made, in the same commit as the change. Rule 1 applies to every node: the rig
 
 - **Why.** It knew a named value only as `NAME=x`. `password: x`, a quoted JSON name, a sign-in in an address,
   `--password x`, GitLab tokens and AWS secret keys with `/` or `+` went to the screen and into the history.
-- **Two lists of names.** Where prose cannot be meant (`NAME=x`, a quoted name) any name that contains such a word
-  counts. For `name: x` and `--name x` the name must end in one, so that `Author: Ann` and `tokens: 1200` stay.
+- **Names are judged word by word** (`parser/secret-names.ts`): `DB_PASS`, `apiKey` and `SECRET_KEY_BASE` are secret
+  names; "monkey", "compass", `author`, `sort_key` and `max_tokens` are not. The value may follow in any common way:
+  Markdown, a table cell, YAML, code, the next line, a flag.
 - **When in doubt it hides.** "Password: the mail is late" loses one word; a shown password costs more.
 - **Stored rows.** `REDACT_VERSION` goes up whenever the filter learns a form; on its next start the history passes every
-  row through the filter once (`PRAGMA user_version`), overwrites the old text and empties the `-wal` file. Tried on a
+  row through the filter once (`PRAGMA user_version`), writes the file anew (rows deleted long ago still stood
+  in its free pages) and empties the `-wal` file. With another reader in the way it does so again on the next start. Tried on a
   copy of a real history: 151,500 rows in half a second. The service log is not rewritten: its lines go with its age.
-- **Ruled out:** `user:pass@host` without a scheme (it looks like `cc:ann@example.com`), and `-p x` (it means a port as
-  often as a password).
+- **Ruled out:** `-p x`: it means a port as often as a password.
 
 ## An unreadable log is reported, not counted as unread (2026-12-10)
 

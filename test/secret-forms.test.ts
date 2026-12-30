@@ -41,6 +41,75 @@ describe("a developer's reply or prompt holds a secret", () => {
     expect(shown(shown(text))).toBe(expected); // through the filter twice is the same as once
   });
 
+  // One value in every way that people, Markdown, code, YAML and shells write it.
+  it.each([
+    "**password:** Zq9xw",
+    "**Password**: Zq9xw",
+    "`password`: Zq9xw",
+    "__password__: Zq9xw",
+    "*password*: Zq9xw",
+    "| password | Zq9xw |",
+    "| password: | Zq9xw |",
+    "password:\n  Zq9xw",
+    '{"password":\n"Zq9xw"}',
+    "password: |\n  Zq9xw",
+    "password: >-\n  Zq9xw",
+    "login --password \\\n Zq9xw",
+    "password : Zq9xw",
+    "password = Zq9xw",
+    'password = "Zq9xw"',
+    'const apiKey = "Zq9xw";',
+    'process.env.API_KEY = "Zq9xw"',
+    'env["API_KEY"] = "Zq9xw"',
+    'password := "Zq9xw"',
+    "password => 'Zq9xw'",
+    '"password" => "Zq9xw"',
+    "API Key: Zq9xw",
+    "DB_PASS: Zq9xw",
+    "passwords: Zq9xw",
+    "password1: Zq9xw",
+    "SECRET_KEY_BASE: Zq9xw",
+    "client_secret_value: Zq9xw",
+    '"db.password": "Zq9xw"',
+    '"api key": "Zq9xw"',
+    'password: "ab\\"cd Zq9xw"',
+    'x --password "a\\"b Zq9xw"',
+    "password: 'it''s Zq9xw'",
+    "password=$'a Zq9xw'",
+    "password: “two Zq9xw”",
+    '"passwords": ["a","Zq9xw"]',
+    '"secret": {"value": "Zq9xw"}',
+    "Authorization: Token Zq9xw",
+    "Authorization: ApiKey Zq9xw",
+    "Run `--password Zq9xw`",
+    "(--password Zq9xw)",
+    '["--token","Zq9xw"]',
+    "x --password -Zq9xw",
+    "x --client-secret-value Zq9xw",
+    "postgres://admin:pa/ssZq9xw@example.com/x",
+    "admin:Zq9xw@example.com",
+    "postgres://admin:Zq9xw…",
+    "glpat-FAKEZq9xw…",
+    "run: password=Zq9xw",
+    "url=token:Zq9xw",
+    "PASSWORD=Zq9xw",
+    "mysql://u:Zq9xw@localhost:3306/a?b=c",
+    "a https://a.example.com,https://u:Zq9xw@example.com",
+    '{\\"token\\": \\"Zq9xw\\"}',
+    "password: Zq9xw, user: bob",
+    "config.password = Zq9xw",
+    "$password = 'Zq9xw';",
+    "MYPASSWORD=Zq9xw",
+    "x-api-key: Zq9xw",
+    "--api-key=Zq9xw",
+    "PGPASSWORD='Zq9xw' psql",
+    `config=${AWS}`,
+    `export X="${AWS}"`,
+  ])("%j does not show the value", (text) => {
+    expect(shown(text)).not.toMatch(/Zq9xw|aB3/);
+    expect(shown(shown(text))).toBe(shown(text));
+  });
+
   it.each([
     "status: ok",
     "Done at 10:23, see src/app.ts:42",
@@ -52,6 +121,50 @@ describe("a developer's reply or prompt holds a secret", () => {
     "Reset --token --force",
     "Moved src/components/dashboard/report/YearVisuals to src/web",
     "The password field is empty",
+    "compass=north",
+    "monkey=banana",
+    "keyboard=us",
+    "AUTHOR=Ann",
+    "git log --author=ann",
+    "passed=13",
+    "max_tokens=1000",
+    "BYPASS=1",
+    "PWD=/srv/app",
+    "SSH_AUTH_SOCK=/tmp/a",
+    '{"author": "Ann"}',
+    '"passed": 12,',
+    '"tokens": 1200',
+    '"passport": "^0.7"',
+    "src/auth/token:42",
+    "token: string",
+    "std::token::Token",
+    "use crate::secret::Secret;",
+    "sort_key: created_at",
+    "cache-key: deps",
+    "foreign_key: true",
+    "x --sort-key name",
+    "x --primary-key id",
+    "x --bypass y",
+    "x --compass north",
+    "ssh://git@example.com/a",
+    "Editing src/components/Auth2/LoginForm/useLogins.tsx",
+    "The secret is out",
+    "a token expired",
+    "if (token === other)",
+    "cat password | grep x",
+    "mailto:ann@example.com",
+    "cc:ann@example.com",
+    "npm:react@18",
+    "node:22@sha256:abc",
+    "https://example.com/a",
+    "at 10:23@home",
+    "password policy: strict",
+    "Reset password form: done",
+    "tests pass: all green",
+    '{"key": "ArrowDown"}',
+    "key: value",
+    "token != other",
+    "Fix login: password reset mail",
   ])("%s stays as it is", (text) => {
     expect(shown(text)).toBe(text);
   });
@@ -66,6 +179,9 @@ describe("a huge line in the log", () => {
     ["an address", `http://${"a:".repeat(HALF)}`],
     ["quoted names", '"key":'.repeat(HALF / 3)],
     ["slashes", "a/b+".repeat(HALF / 2)],
+    ["addresses", "http://".repeat(HALF / 5)],
+    ["addresses with a colon", "http://a:".repeat(HALF / 5)],
+    ["table cells", "| a ".repeat(HALF / 2)],
   ])("of %s is read in under two seconds", (_name, text) => {
     const start = performance.now();
     expect(shown(text).length).toBeLessThanOrEqual(120);
@@ -113,6 +229,20 @@ describe("a history written before the filter knew these forms", () => {
     for (const file of readdirSync(dir)) expect(readFileSync(join(dir, file), "latin1")).not.toContain("hunter2");
     expect(history.count()).toBe(OLD.length + 1);
     history.close();
+  });
+
+  it("keeps no text of rows that an older Spyglass deleted", () => {
+    const path = oldHistory();
+    const db = new DatabaseSync(path);
+    db.exec("PRAGMA secure_delete = OFF;");
+    const add = db.prepare("INSERT INTO events (key, session_id, ts, kind, data) VALUES (?, 's-0', 1, 'reply', ?)");
+    db.exec("BEGIN;");
+    for (let n = 0; n < 3000; n++) add.run(`old-${n}`, `{"text":"password: hunter2 ${n}"}`);
+    db.exec("COMMIT; DELETE FROM events WHERE session_id = 's-0'; PRAGMA wal_checkpoint(TRUNCATE);");
+    db.close();
+    expect(readFileSync(path, "latin1")).toContain("hunter2 2"); // the fault: deleted, yet still in the file
+    new History(path).close();
+    for (const file of readdirSync(dir)) expect(readFileSync(join(dir, file), "latin1")).not.toContain("hunter2");
   });
 
   it("is cleaned once: a start after that leaves the rows alone", () => {
