@@ -1,7 +1,7 @@
 import { chmodSync, existsSync, mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import type { NightEvent } from "../parser/index.js";
+import { type NightEvent, REDACT_VERSION, redactEvent } from "../parser/index.js";
 
 /**
  * The history: every event the watcher found, in one SQLite file, plus where each log file was read up to. The board
@@ -43,6 +43,7 @@ export const DAY_MS = 86_400_000;
 const PRIVATE_DIR_MODE = 0o700;
 const PRIVATE_FILE_MODE = 0o600;
 const SIDE_FILES = ["-wal", "-shm"];
+const BUSY_MS = 5000;
 
 /** Sets `mode` on `path`; throws an Error naming the path and the mode when it cannot. */
 function setMode(path: string, mode: number): void {
@@ -75,8 +76,49 @@ export class History {
     const isFile = path !== ":memory:";
     if (isFile) mkdirSync(dirname(path), { recursive: true, mode: PRIVATE_DIR_MODE });
     this.db = new DatabaseSync(path);
+    // Wait for another Spyglass that is just opening the file; overwrite what is deleted (prompts, paths, tool steps).
+    this.db.exec(`PRAGMA busy_timeout = ${BUSY_MS}; PRAGMA secure_delete = ON;`);
     if (isFile) this.openFile(path);
     this.db.exec(SCHEMA);
+    this.cleanStored();
+  }
+
+  /**
+   * After the secret filter learned new forms, every stored row passes it once more (`user_version` remembers which
+   * filter it was). `VACUUM` writes the file anew, because rows deleted long ago still stand in its free pages, and the
+   * emptied -wal keeps no copy. The version is set last: cut off halfway, or with another reader in the way, the next
+   * start does it again.
+   */
+  private cleanStored(): void {
+    const done = Number((this.db.prepare("PRAGMA user_version").get() as { user_version: number }).user_version);
+    if (done >= REDACT_VERSION) return;
+    this.db.exec("BEGIN IMMEDIATE;");
+    try {
+      const save = this.db.prepare("UPDATE events SET data = ? WHERE id = ?");
+      for (const { id, data } of this.dirtyRows()) save.run(data, id);
+      this.db.exec("COMMIT;");
+    } catch (error) {
+      this.db.exec("ROLLBACK;");
+      throw error;
+    }
+    this.db.exec("VACUUM;");
+    const wal = this.db.prepare("PRAGMA wal_checkpoint(TRUNCATE)").get() as { busy: number };
+    if (Number(wal.busy) === 0) this.db.exec(`PRAGMA user_version = ${REDACT_VERSION};`);
+  }
+
+  /** The stored rows the filter changes, with their new text; a damaged row is left as it is. */
+  private dirtyRows(): { id: number; data: string }[] {
+    const dirty: { id: number; data: string }[] = [];
+    for (const row of this.db.prepare("SELECT id, data FROM events ORDER BY id").iterate()) {
+      try {
+        const event = JSON.parse(String(row.data)) as NightEvent;
+        const clean = redactEvent(event);
+        if (clean !== event) dirty.push({ id: Number(row.id), data: JSON.stringify(clean) });
+      } catch {
+        // a damaged row is never shown either
+      }
+    }
+    return dirty;
   }
 
   /** WAL for a file on disk, then the private modes; the database is closed again when they cannot be set. */
