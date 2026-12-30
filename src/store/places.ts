@@ -1,5 +1,6 @@
 import { basename } from "node:path";
 import type { RootOf } from "./root.js";
+import { QUIET_MS } from "./workers.js";
 
 /** Where a main session's steps went in ONE project: its latest step there,. */
 export type Spot = { folder: string; step: string | null; lastAt: string };
@@ -34,12 +35,17 @@ export function placeStep(
 
 export type NowRow = { who: string; what: string; at: string };
 
-/** What is happening now: the sessions' own steps in this project. */
-export function nowRows(sessions: { title: string | null; places: Map<string, Spot> }[], project: string): NowRow[] {
+/** What is happening now: the sessions' own steps in this project. A step quiet for longer than `QUIET_MS` is over. */
+export function nowRows(
+  sessions: { title: string | null; places: Map<string, Spot> }[],
+  project: string,
+  nowMs: number,
+): NowRow[] {
   const now: NowRow[] = [];
   for (const s of sessions) {
     const spot = s.places.get(project); // only the steps that worked in THIS project
-    if (spot?.step) now.push({ who: s.title ?? "Session", what: spot.step, at: spot.lastAt });
+    if (spot?.step && nowMs - Date.parse(spot.lastAt) <= QUIET_MS)
+      now.push({ who: s.title ?? "Session", what: spot.step, at: spot.lastAt });
   }
   return now;
 }

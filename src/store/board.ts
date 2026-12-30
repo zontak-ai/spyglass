@@ -156,11 +156,11 @@ export class Board {
       project,
       folder: folder ?? this.workers.projects(nowMs).get(project)?.folder ?? null,
       branch: newest?.branch ?? null,
-      now: nowRows(mine, project)
+      now: nowRows(mine, project, nowMs)
         .sort((a, b) => b.at.localeCompare(a.at))
         .slice(0, 6),
       agents: this.workers.rows(project, nowMs),
-      alerts: alertsOf(mine),
+      alerts: alertsOf(mine, project, nowMs),
     };
   }
 }

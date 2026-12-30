@@ -18,6 +18,16 @@ is made, in the same commit as the change. Rule 1 applies to every node: the rig
   copy of a real history: 151,500 rows in half a second. The service log is not rewritten: its lines go with its age.
 - **Ruled out:** `-p x`: it means a port as often as a password.
 
+## A step and a stop leave the board by themselves (2026-12-30, #98)
+
+- **Why.** A session writes no end mark, so the NOW strip showed steps that were days old, and an old "STOPPED" line,
+  which stands above live work, covered what ran.
+- **The rule.** A step is "now" for 10 minutes (`QUIET_MS`, as for background agents). A stop is over once any session
+  takes a step in the same project after it, or after 12 hours (`ALERT_MS`), so that a stop of the evening is still
+  there in the morning; a usage limit counts from its reset.
+- **What it costs.** One command that runs longer than 10 minutes leaves the strip until the next step, and a session
+  that is stuck beside a working one no longer raises the line (its desk still says that it waits).
+
 ## An unreadable log is reported, not counted as unread (2026-12-10)
 
 - **Why.** One log Spyglass could not read (rights, a broken file) made `/health` stale and restarted Spyglass every

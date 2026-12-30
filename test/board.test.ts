@@ -32,7 +32,7 @@ describe("the board follows the sessions of the night", () => {
     const board = demoNight();
     board.apply(step("s-demo-1", "Editing src/header.tsx", "2026-10-23T21:20:00.000Z"));
     board.apply(step("s-demo-1", "Reading docs/plan.md", "2026-10-23T21:21:00.000Z"));
-    const view = board.view("demo-app");
+    const view = board.view("demo-app", Date.parse("2026-10-23T21:25:00.000Z"));
     expect(view.now).toEqual([{ who: "Dark mode", what: "Reading docs/plan.md", at: "2026-10-23T21:21:00.000Z" }]);
     expect(view).toMatchObject({ folder: "/work/demo-app", branch: "next", agents: [], alerts: [] });
     expect(Object.keys(view).sort()).toEqual(["agents", "alerts", "branch", "folder", "now", "project"]);
@@ -44,7 +44,9 @@ describe("the board follows the sessions of the night", () => {
     board.apply(step("s-demo-1", "Editing only/in/demo.ts", "2026-10-23T21:30:00.000Z"));
     expect(board.view("demo-app").folder).toBe("/work/demo-app");
     expect(board.view("other-app").folder).toBe("/work/other-app");
-    expect(board.view("other-app").now.map((r) => r.what)).not.toContain("Editing only/in/demo.ts");
+    expect(board.view("other-app", Date.parse("2026-10-23T21:31:00.000Z")).now.map((r) => r.what)).not.toContain(
+      "Editing only/in/demo.ts",
+    );
     expect(board.projects()).toEqual([
       { project: "other-app", folder: "/work/other-app", lastAt: "2026-10-23T22:00:00.000Z", agents: 0 },
       { project: "demo-app", folder: "/work/demo-app", lastAt: "2026-10-23T21:30:00.000Z", agents: 0 },
