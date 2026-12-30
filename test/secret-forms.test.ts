@@ -21,7 +21,7 @@ describe("a developer's reply or prompt holds a secret", () => {
     ["password: hunter2", "password: •••", "hunter2"],
     ["the db_password:hunter2 is old", "the db_password:••• is old", "hunter2"],
     ['password: "two words"', "password: •••", "words"],
-    ["password: 'cut off before the quote", "password: •••", "quote"],
+    ["password: 'cut off before the quote…", "password: •••", "quote"],
     ["Authorization: Basic abc", "Authorization: •••", "abc"],
     ["STRIPE_KEY: abc12", "STRIPE_KEY: •••", "abc12"],
     ['{"password": "x1", "port": 3000}', '{"password": •••, "port": 3000}', "x1"],
@@ -35,6 +35,8 @@ describe("a developer's reply or prompt holds a secret", () => {
     [`use ${GITLAB} here`, "use ••• here", GITLAB],
     [`use ${AWS} here`, "use ••• here", AWS],
     ['PASSWORD="cut off before the quote', "PASSWORD=•••", "quote"],
+    ["Token: 'twas fixed today", "Token: ••• fixed today", "'twas"], // an apostrophe takes one word, not the text
+    ["secrets: [see the list below", "secrets: ••• the list below", "[see"],
   ])("%s → %s", (text, expected, secret) => {
     expect(shown(text)).toBe(expected);
     expect(shown(text)).not.toContain(secret);
@@ -121,6 +123,11 @@ describe("a developer's reply or prompt holds a secret", () => {
     "Reset --token --force",
     "Moved src/components/dashboard/report/YearVisuals to src/web",
     "The password field is empty",
+    "| token | The session token | 1 day |",
+    "| password | --- |",
+    "Fixed the secret: ```ts const a = 1; ```",
+    `open http://localhost:\${PORT}/@vite/client`,
+    "open http://[::1]:3000/@vite/client",
     "compass=north",
     "monkey=banana",
     "keyboard=us",
@@ -182,6 +189,8 @@ describe("a huge line in the log", () => {
     ["addresses", "http://".repeat(HALF / 5)],
     ["addresses with a colon", "http://a:".repeat(HALF / 5)],
     ["table cells", "| a ".repeat(HALF / 2)],
+    ["spaces after a pipe", `cat a |${" ".repeat(HALF)}(done)`],
+    ["spaces in a table row", `| a ${" ".repeat(HALF)}|`],
   ])("of %s is read in under two seconds", (_name, text) => {
     const start = performance.now();
     expect(shown(text).length).toBeLessThanOrEqual(120);

@@ -35,7 +35,16 @@ function isSecretName(name: string, strict: boolean): boolean {
   return last === "key" && (words.length > 1 ? !DATA_KEYS.has(words.at(-2) ?? "") : !strict);
 }
 
-const QUOTED = String.raw`"(?:\\[^]|[^"\\])*(?:"|\\?$)|'(?:\\[^]|[^'\\])*(?:'|\\?$)|“[^”]*(?:”|$)|${"`[^`]*(?:`|$)"}`;
+/**
+ * Quoted, up to its closing quote. Without one: `"` hides the rest of the line, and `'` or "`" does so only in a line that
+ * an older Lens cut off ("…"), since there it is an apostrophe otherwise ('twas).
+ */
+const QUOTED = [
+  String.raw`"(?:\\[^]|[^"\\])*"|"[^\n]*`,
+  String.raw`'(?:\\[^]|[^'\\])*'|'[^\n]*…$`,
+  String.raw`“[^”\n]*(?:”|$)`,
+  "`[^`\\n]*`|`[^\\n]*…$",
+].join("|");
 const TAIL = String.raw`(?:${QUOTED}|[^\s,;:)\]}"'${"`"}])*`;
 /**
  * One value, from where it starts: hidden already, quoted (also cut off), a YAML block, after a shell line break, the
@@ -45,14 +54,15 @@ const VALUE = new RegExp(
   [
     HIDDEN,
     String.raw`\\"(?:(?!\\")[^])*(?:\\"|$)`,
-    String.raw`\$?(?:${QUOTED})${TAIL}`,
-    String.raw`[|>][+-]?[ \t]*\r?\n[^\n]*(?:\n[ \t]+[^\n]*)*`,
+    String.raw`(?!${"```"})\$?(?:${QUOTED})${TAIL}`,
+    String.raw`[|>][+-]?[ \t]*\r?\n[ \t]+[^\n]*(?:\n[ \t]+[^\n]*)*`,
     String.raw`\\\r?\n[ \t]*\S+`,
     String.raw`\|[ \t]+[^|\n]+`,
-    String.raw`\[[^\]]*(?:\]|$)${TAIL}`,
-    String.raw`\{[^}]*(?:\}|$)${TAIL}`,
+    String.raw`\[[^\]]{0,300}\]${TAIL}`,
+    String.raw`\{[^}]{0,300}\}${TAIL}`,
     String.raw`(?:Bearer|Basic|Token|ApiKey|Digest)[ \t]+\S+`,
-    String.raw`\S+`,
+    // The rest of a word, but never the fence of a code block.
+    String.raw`(?!${"```"})\S+`,
   ].join("|"),
   "iy",
 );
@@ -60,7 +70,8 @@ const VALUE = new RegExp(
 const NAMED =
   /(?<![\w./-])((?:api|access|private|secret|auth) key|[\w.-]{1,80})([*_`"'\]\\]{0,4})[ \t]*(?:(?::=|=>|=(?![=>]))[ \t]*|:(?![:=])[*_`]{0,3}[ \t]*(?:\r?\n[ \t]*)?)/gi;
 const FLAG = /(?<![\w-])--([\w-]{1,80})(?:[ \t]+|["'],[ \t]*)(?!--)/g;
-const CELL = /(\|[ \t]*[*_`]{0,3}([\w. -]{1,80}?)[*_`:]{0,4}[ \t]*\|[ \t]*)([^|\n]*[^|\s])/g;
+/** A table row, `| name | value |`: judged cell by cell, since one pattern for a row of spaces took minutes. */
+const ROW = /^[ \t]*\|[^\n]*$/gm;
 
 /** Hides the value after every `sign` whose name is secret. The name is judged first: a value can be a whole line. */
 function hideAfter(text: string, sign: RegExp, secret: (found: RegExpExecArray) => boolean): string {
@@ -88,9 +99,18 @@ const afterName = (found: RegExpExecArray): boolean => {
 };
 const afterFlag = ([, name = ""]: RegExpExecArray): boolean => isSecretName(name, true) || /^pass$/i.test(name);
 
+/** Hides the cell after one that holds only a secret name; a cell of several words describes, it is no value. */
+function hideCells(row: string): string {
+  const cells = row.split("|");
+  for (let i = 1; i + 1 < cells.length; i++) {
+    const name = (cells[i] ?? "").trim().replace(/^[*_`]+|[*_`:]+$/g, "");
+    const value = (cells[i + 1] ?? "").trim();
+    if (name.length <= 80 && value && !/\s/.test(value) && !/^:?-+:?$/.test(value) && isSecretName(name, true))
+      cells[i + 1] = ` ${HIDDEN} `;
+  }
+  return cells.join("|");
+}
+
 export function hideNamed(text: string): string {
-  return hideAfter(hideAfter(text, NAMED, afterName), FLAG, afterFlag).replace(
-    CELL,
-    (cell, before: string, name: string) => (isSecretName(name, true) ? before + HIDDEN : cell),
-  );
+  return hideAfter(hideAfter(text, NAMED, afterName), FLAG, afterFlag).replace(ROW, hideCells);
 }

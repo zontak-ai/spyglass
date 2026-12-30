@@ -8,7 +8,8 @@ import { HIDDEN, hideNamed } from "./secret-names.js";
  * hides: a lost word costs less than a shown password.
  */
 /** `scheme://user:pass@host`, up to the last @ within 300 characters: a password may hold `/`, `#` and `@`. A port is no password. */
-const SIGN_IN = /\b([a-z][a-z0-9+.-]{0,30}:\/\/)[^\s/?#:@"'`]*:(?!\d{1,5}(?:[/?#\s]|$))[^\s"'`<>]{0,300}@/gi;
+const SIGN_IN =
+  /\b([a-z][a-z0-9+.-]{0,30}:\/\/)[^\s/?#:@"'`[]*:(?!(?:\d{1,5}|\$\{\w+\})(?:[/?#\s]|$))[^\s"'`<>]{0,300}@/gi;
 const TOKEN_AT = /\b([a-z][a-z0-9+.-]{0,30}:\/\/)(?!git@)[^\s/?#:"'`]{1,300}@/gi;
 /** `user:pass@host` with no scheme; `cc:ann@example.com`, `npm:react@18.2` and an image's `@sha256:` are none. */
 const BARE_SIGN_IN =
