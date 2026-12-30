@@ -1,5 +1,5 @@
 import { execFileSync, spawn, spawnSync } from "node:child_process";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -50,6 +50,7 @@ describe("a developer runs spyglass for the first time", () => {
 
   it("starts with no Sentinel and no usage file, and warns about neither", async () => {
     const home = mkdtempSync(join(tmpdir(), "lens-cli-"));
+    mkdirSync(join(home, "logs"));
     const port = await freePort();
     const child = spawn(process.execPath, ["--import", "tsx", "src/cli.ts"], {
       env: {
@@ -95,6 +96,7 @@ describe("a developer runs spyglass for the first time", () => {
 
   it("starts with 30 days and one warning when SPYGLASS_KEEP_DAYS is a typo like -30", async () => {
     const home = mkdtempSync(join(tmpdir(), "lens-cli-"));
+    mkdirSync(join(home, "logs"));
     const port = await freePort();
     const child = spawn(process.execPath, ["--import", "tsx", "src/cli.ts"], {
       env: {

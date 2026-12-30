@@ -137,7 +137,7 @@ systemctl --user stop spyglass            # stop (it saves its place and closes 
 Check it on either:
 
 ```bash
-curl -s localhost:4400/health   # {"ok":true,"status":"ok","lastLineAt":"…","unreadSince":null,"history":"on"}; 503 "stale" when it fell behind; "history":"off" when it runs without its history file
+curl -s localhost:4400/health   # {"ok":true,"status":"ok","lastLineAt":"…","unreadSince":null,"history":"on"}; 503 "stale" when it fell behind; "history":"off" when it runs without its history file; "logs":"missing" when the log folder does not exist, "not understood" when the last 1,000 lines gave no step
 ```
 
 The log holds steps, titles and file names, never the prompts you type, and only you can read it. The service must

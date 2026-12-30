@@ -167,7 +167,7 @@ describe("a developer runs Claude Code while Spyglass watches", () => {
       everyMs: 50,
       tailBytes,
       onEvent: (e) => events.push(e),
-      onSkipped: (n) => (skipped += n),
+      onParsed: (_, parsed) => (skipped += parsed.skipped),
     });
     expect(await until(() => events.filter((e) => e.kind === "tool.use").length === 3)).toBe(true);
     await new Promise((r) => setTimeout(r, 150));

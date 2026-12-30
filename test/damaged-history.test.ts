@@ -139,6 +139,7 @@ describe("/health says whether the history file is in use", () => {
   it('says history "off", and still ok, when it runs without its damaged history file', async () => {
     const { root, dbPath } = newDir();
     zeroedHistory(dbPath);
+    mkdirSync(root, { recursive: true });
     const errors: string[] = [];
     engine = startEngine({ root, dbPath, onError: errorsInto(errors) });
 

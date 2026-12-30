@@ -1,6 +1,6 @@
 import type { Stats } from "node:fs";
 import { parseAgentMeta, parseLine } from "../parser/index.js";
-import { type LogFile, logFiles } from "./files.js";
+import { hasFolder, type LogFile, logFiles } from "./files.js";
 import { isQuiet, pathsToForget } from "./forget.js";
 import { readRange, statOrNull } from "./read-range.js";
 import { advance, committed, START, startAt, type TailState } from "./tail.js";
@@ -14,7 +14,7 @@ export function watchLogs(opts: WatchOptions): () => void {
     recentMs = 10 * 60_000,
     tailBytes = 256_000,
     onEvent,
-    onSkipped,
+    onParsed,
     onError,
     resume,
     onRead,
@@ -44,6 +44,14 @@ export function watchLogs(opts: WatchOptions): () => void {
     for (const message of said) if (message.startsWith(`${path}: `)) said.delete(message);
   }
 
+  let folderGone = false;
+  /** A log folder that is not there is said once, and once more each time it goes away again. */
+  function checkFolder(): void {
+    const gone = !hasFolder(root);
+    if (gone && !folderGone) onError?.(new Error(`the log folder ${root} does not exist; waiting for it to appear`));
+    folderGone = gone;
+  }
+
   /** Listed files left quiet at the last look (forgotten, or quiet since before the start); rebuilt on every look. */
   let waiting = new Set<string>();
   /** A whole small file, or the last `tailBytes` of a big one. */
@@ -71,15 +79,18 @@ export function watchLogs(opts: WatchOptions): () => void {
   function emit(read: Read): boolean {
     let failed = false;
     let skipped = 0;
+    let sinceEvent = 0;
     const at = `${read.path}#${read.ino}.${read.epoch}`;
     read.lines.forEach((line, i) => {
       if (stopped) return;
       const key = (n: number) => ({ key: `${at}@${read.ends[i]}.${n}` });
       const r = parseLine(line);
       skipped += r.skipped;
+      sinceEvent = r.events.length ? 0 : sinceEvent + 1;
       for (const [n, e] of r.events.entries()) failed = safely(() => onEvent(e, key(n))) || failed;
     });
-    if (skipped && onSkipped) onSkipped(skipped);
+    // A read that failed comes again: counted then, not twice.
+    if (!failed) safely(() => onParsed?.(read.path, { lines: read.lines.length, skipped, sinceEvent }));
     return failed;
   }
 
@@ -187,6 +198,7 @@ export function watchLogs(opts: WatchOptions): () => void {
     if (busy || stopped) return;
     busy = true;
     try {
+      checkFolder();
       const paths = logFiles(root, (error) => reportOnce(root, error));
       if (!paths) return;
       const listed = new Map(paths.map((file) => [file.path, statOrNull(file.path)]));
