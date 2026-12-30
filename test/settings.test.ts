@@ -1,5 +1,5 @@
 import { spawn } from "node:child_process";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -46,6 +46,7 @@ describe("a developer upgrades with settings under the old NIGHTSHIFT_ names", (
 
   it("serves the board on the old NIGHTSHIFT_PORT and logs one warning line per old name", async () => {
     const home = mkdtempSync(join(tmpdir(), "spyglass-settings-"));
+    mkdirSync(join(home, "logs"));
     const port = await freePort();
     const env: NodeJS.ProcessEnv = { ...process.env, HOME: home };
     for (const key of Object.keys(env)) if (/^(SPYGLASS|NIGHTSHIFT)_/.test(key)) delete env[key];

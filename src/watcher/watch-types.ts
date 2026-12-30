@@ -1,4 +1,5 @@
 import type { NightEvent } from "../parser/index.js";
+import type { Parsed } from "./reading.js";
 import type { TailState } from "./tail.js";
 
 /** Where an event came from: a key that is the same every time the same line is read, so a store can tell a repeat. */
@@ -22,7 +23,8 @@ export type WatchOptions = {
   resume?: (path: string) => FileMark | null;
   /** A file was read up to `offset` (the end of its last whole line): remember it. Called after its events, and not when one of them threw. */
   onRead?: (path: string, mark: FileMark) => void;
-  onSkipped?: (count: number) => void;
+  /** The lines of one read of `path` were parsed and taken: how many, how many meant nothing, how many since an event. */
+  onParsed?: (path: string, parsed: Parsed) => void;
   /** A log was looked at and its read place is `offset` (bytes read, a half-written line too). */
   onPlace?: (path: string, offset: number) => void;
   /** A read of `path` failed: it is reported once through `onError` and is not counted as unread work until it reads again. */

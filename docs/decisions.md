@@ -4,6 +4,15 @@ Every choice that shapes the project, as a tree: a question, the branch taken, w
 marked **OPEN** waits for an answer; answering it can change the branches under it. Claude adds a node whenever a choice
 is made, in the same commit as the change. Rule 1 applies to every node: the right fit for the job, not habit.
 
+## Spyglass says when it cannot use the logs (2026-12-30, #101)
+
+- **1,000 lines in a row without one event, not "most lines skipped".** 43% of the lines of real logs on one computer and
+  41% on another are Claude Code's own bookkeeping, so a share would ring all day. In 897,000 real lines the
+  longest stretch without an event was 211.
+- **Only files named like a session or an agent count.** Another tool may keep its own `.jsonl` in the same folder.
+- **`ok` stays true.** `ok: false` makes Spyglass kill itself so that a fresh one starts; a restart cures neither a
+  missing folder nor a new format. `/health` says it in `logs`, the service log in one line.
+
 ## The secret filter hides more forms, and stored rows pass it once more (2026-12-30, #99)
 
 - **Why.** It knew a named value only as `NAME=x`. `password: x`, a quoted JSON name, a sign-in in an address,

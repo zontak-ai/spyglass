@@ -1,7 +1,16 @@
 // The engine: the watcher feeding the history and the board. The CLI adds the server and the terminal on top.
 import type { NightEvent } from "./parser/index.js";
 import { Board, DAY_MS, DEFAULT_KEEP_DAYS, History } from "./store/index.js";
-import { backlogTracker, type Health, healthOf, newestChange, watchLogs } from "./watcher/index.js";
+import {
+  BLIND_LINES,
+  backlogTracker,
+  type Health,
+  hasFolder,
+  healthOf,
+  newestChange,
+  readingTracker,
+  watchLogs,
+} from "./watcher/index.js";
 
 type EngineOptions = {
   /** Claude Code's projects folder. */
@@ -17,11 +26,14 @@ type EngineOptions = {
   onError?: (error: unknown) => void;
 };
 type HistoryState = "on" | "off";
+/** Can the logs be used at all? Never part of `ok`: a restart (which `ok: false` leads to) cures neither. */
+type LogsState = "ok" | "missing" | "not understood";
+type EngineHealth = Health & { history: HistoryState; logs: LogsState; linesRead: number; linesSkipped: number };
 export type Engine = {
   board: Board;
   history: History;
-  /** For `/health`: when a line was last read, whether Lens has fallen behind the logs, and whether the history file is in use. */
-  health: (nowMs?: number) => Health & { history: HistoryState };
+  /** For `/health`: when a line was last read, whether Lens has fallen behind the logs or cannot use them, and whether the history file is in use. */
+  health: (nowMs?: number) => EngineHealth;
   /** The log whose unread bytes waited longest at the last health check, or null (for the watchdog's error line). */
   unread: () => { path: string; sinceMs: number } | null;
   stop: () => void;
@@ -69,6 +81,7 @@ function openHistory({
 export function startEngine(options: EngineOptions): Engine {
   const { root, dbPath, keepDays = DEFAULT_KEEP_DAYS, everyMs, staleMs, onNew, onError } = options;
   const backlog = backlogTracker();
+  const reading = readingTracker();
   let unread: { path: string; sinceMs: number } | null = null;
   let lastLineMs: number | null = null;
   const { history, board, historyState } = openHistory({ dbPath, keepDays, onError });
@@ -90,6 +103,10 @@ export function startEngine(options: EngineOptions): Engine {
     onRead: (path, mark) => history.saveFile(path, mark),
     onLines: () => {
       lastLineMs = Date.now();
+    },
+    onParsed: (path, parsed) => {
+      if (!reading.look(path, parsed)) return;
+      onError?.(new Error(`no step in the last ${BLIND_LINES} log lines; Claude Code may have changed its log format`));
     },
     onPlace: backlog.place,
     onUnreadable: backlog.forget,
@@ -120,7 +137,9 @@ export function startEngine(options: EngineOptions): Engine {
         nowMs,
         ...(staleMs ? { staleMs } : {}),
       });
-      return { ...verdict, history: historyState };
+      const { blind, linesRead, linesSkipped } = reading.now();
+      const logs = !hasFolder(root) ? "missing" : blind ? "not understood" : "ok";
+      return { ...verdict, history: historyState, logs, linesRead, linesSkipped };
     },
     unread: () => unread,
     stop: () => {

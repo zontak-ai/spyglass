@@ -23,8 +23,9 @@ function settingMs(text: string | undefined, fallback: number): number {
 }
 
 async function start(): Promise<void> {
-  const root = setting("LOGS") || join(homedir(), ".claude", "projects");
-  const dataDir = setting("DATA") || join(homedir(), ".nightshift");
+  // A `~` in a service file reaches Spyglass as it is written: no shell expands it there.
+  const root = expand(setting("LOGS") || join(homedir(), ".claude", "projects"), homedir());
+  const dataDir = expand(setting("DATA") || join(homedir(), ".nightshift"), homedir());
   const { days: keepDays, reason } = keepDaysOf(setting("KEEP_DAYS"));
   if (reason) console.error(`spyglass: ${reason}`);
   const hideHome = homeHider(homedir());

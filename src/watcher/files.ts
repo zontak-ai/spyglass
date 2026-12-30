@@ -3,7 +3,7 @@
  * dozen folders, and a sync call always returns, so a stuck background read can never also stop the listing (or the
  * health probe that uses it). Read only.
  */
-import { type Dirent, readdirSync, statSync } from "node:fs";
+import { type Dirent, existsSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 
 export type LogFile = {
@@ -71,6 +71,9 @@ export function logFiles(root: string, report: Report = () => {}): LogFile[] | n
   }
   return out;
 }
+
+/** Is the log folder there? One that is there but cannot be listed counts as there: that is reported as an error. */
+export const hasFolder = (root: string): boolean => existsSync(root);
 
 /** When any log under `root` last changed (ms), or null when there is none. For `/health`: is there work to read? */
 export function newestChange(root: string): number | null {
