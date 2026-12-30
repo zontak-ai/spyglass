@@ -71,7 +71,7 @@ describe("a session that works in another repository", () => {
   it("shows its steps on the board of the repository where they happened", () => {
     const b = real();
     night(b);
-    const myApp = b.view("my-app");
+    const myApp = b.view("my-app", NOW);
     expect(myApp.now).toHaveLength(1);
     expect(myApp.now[0]?.at).toBe(at(40));
     expect(myApp.now[0]?.what).toBe("Running git");
@@ -82,7 +82,7 @@ describe("a session that works in another repository", () => {
   it("keeps the session on its own project too, with only the steps that worked there", () => {
     const b = real();
     night(b);
-    const own = b.view("demo-app");
+    const own = b.view("demo-app", NOW);
     expect(own.now).toHaveLength(1);
     expect(own.now[0]?.at).toBe(at(40)); // the last step touched both repositories
     expect(own.branch).toBe("main");
@@ -94,8 +94,9 @@ describe("a session that works in another repository", () => {
       use(join(home, "Projects", "demo-app"), 10, "Bash", { command: "git status" }),
       use(join(home, "Projects", "demo-app"), 11, "Edit", { file_path: join(home, "Projects", "my-app", "a.ts") }),
     ]);
-    expect(b.view("demo-app").now.map((r) => r.at)).toEqual([at(10)]);
-    expect(b.view("my-app").now.map((r) => r.at)).toEqual([at(11)]);
+    const nowMs = Date.parse(at(12));
+    expect(b.view("demo-app", nowMs).now.map((r) => r.at)).toEqual([at(10)]);
+    expect(b.view("my-app", nowMs).now.map((r) => r.at)).toEqual([at(11)]);
   });
 
   it("lists the other repository on the start page and a worktree counts as its main repository", () => {
@@ -248,6 +249,6 @@ describe("a session that starts in a worktree or a subfolder", () => {
     mkdirSync(wt, { recursive: true });
     feed(b, [use(wt, 12, "Edit", { file_path: join(wt, "a.ts") })]);
     expect(b.projects(NOW).map((r) => r.project)).toEqual(["demo-app"]);
-    expect(b.view("demo-app").now).toHaveLength(1);
+    expect(b.view("demo-app", Date.parse(at(10))).now).toHaveLength(1);
   });
 });

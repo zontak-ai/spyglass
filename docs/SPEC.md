@@ -50,7 +50,7 @@ Timeline draws a bar each, and the start page lists projects that only helpers t
 ## 6. Version 1 scope (the MVP)
 
 **In:**
-1. **Now:** every Claude Code session active in the last 10 minutes, one row each: project, branch, what it is doing right now ("Editing src/lib/day-nav.ts", "Running npm run ci"), and how long ago. It updates live (under 2 seconds after the log changes).
+1. **Now:** every Claude Code session active in the last 10 minutes, one row each: project, branch, what it is doing right now ("Editing src/lib/day-nav.ts", "Running npm run ci"), and how long ago. It updates live (under 2 seconds after the log changes). A step with nothing after it for 10 minutes is no longer "now". A "STOPPED" line stays until a session takes a step in the project after it, at most 12 hours (for a usage limit: 12 hours after its reset).
 2. **Session detail:** click a session to see its steps as a timeline: reads, edits, commands, test results, in order, with times.
 3. **Background agents:** each project's board lists the background agents working in it (section 5b). Multi-agent
    workflow runs are Forge's to run and show, not Spyglass's (decisions.md, 2026-11-17).
