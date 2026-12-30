@@ -39,17 +39,24 @@ export const CLIENT_END = `  // ---- the header and the NOW strip ----
   }
 
   // ---- Board tab: the background agents ----
+  /** What an agent does, or how it stands: "finished" only when its turn ended. */
+  function agentLine(a) {
+    if (a.active) return a.step || "Starting";
+    if (a.ended) return "finished " + hhmm(a.lastAt);
+    if (a.trouble) return troubleLine(a.trouble);
+    return "quiet since " + hhmm(a.lastAt) + (a.step ? " · last: " + a.step : "");
+  }
   function renderAgents(view) {
     var list = view.agents || [];
     ui.agents.textContent = "";
     var h = el("h2", null, "Background agents");
     ui.agents.append(h);
     if (!list.length) { ui.agents.append(el("p", "empty", "No background agent in this project yet.")); return; }
-    h.append(el("span", "count", agentsWorking(list) || "all finished"));
+    h.append(el("span", "count", agentsHeadline(list)));
     list.forEach(function (a) {
       var row = el("div", "agent" + (a.active ? " live" : "")), dot = el("span", "dot");
       var name = el("b", null, a.name + (a.worktree ? " (worktree)" : ""));
-      row.append(dot, name, el("span", "step", a.active ? a.step || "Starting" : "finished " + hhmm(a.lastAt)), el("span", "when", hhmm(a.lastAt)));
+      row.append(dot, name, el("span", "step", agentLine(a)), el("span", "when", hhmm(a.lastAt)));
       ui.agents.append(row);
     });
   }
@@ -73,10 +80,12 @@ export const CLIENT_END = `  // ---- the header and the NOW strip ----
     w.append(bar, ui.blocks, input);
     panel.append(w);
   }
-  function block(time, who, cmd, running, where) {
+  /** One step. ok: true, false (it failed) or null (no result known: no mark). */
+  function block(time, who, cmd, running, where, ok) {
     var b = el("div", "blk" + (running ? " run" : "")), meta = el("div", "meta"), state = el("span");
     if (running) { state.append(el("span", "spin", SPIN[0]), " running"); state.firstChild.dataset.spin = "1"; }
-    else state.append(el("span", "ok", "✓"));
+    else if (ok === true) state.append(el("span", "ok", "✓"));
+    else if (ok === false) state.append(el("span", "failed", "✗ failed"));
     meta.append(el("span", null, [time, who].filter(Boolean).join(" · ")), state);
     var prompt = el("div", "prompt");
     prompt.append(el("span", "cwd", where.folder || "~"), el("span", "br", where.branch || ""), el("span", "car", "❯"), el("span", "cmd", cmd));
@@ -84,7 +93,7 @@ export const CLIENT_END = `  // ---- the header and the NOW strip ----
     return b;
   }
   function renderTerminal(view) {
-    var key = JSON.stringify([view.now, (view.agents || []).map(function (a) { return [a.agentId, a.recent, a.active]; })]);
+    var key = JSON.stringify([view.now, (view.agents || []).map(function (a) { return [a.agentId, a.recent, a.results, a.active]; })]);
     ui.wtabs.textContent = "";
     var on = el("span", "wtab on");
     on.append(el("span", "dot"), view.project);
@@ -103,8 +112,8 @@ export const CLIENT_END = `  // ---- the header and the NOW strip ----
     (view.agents || []).forEach(function (a) {
       if (!a.active) return;
       (a.recent || []).forEach(function (st, i, all) {
-        var lastOne = i === all.length - 1;
-        ui.blocks.append(block(lastOne ? hhmm(a.lastAt) : "", a.name, st, lastOne, view));
+        var lastOne = i === all.length - 1, ok = (a.results || [])[i];
+        ui.blocks.append(block(lastOne ? hhmm(a.lastAt) : "", a.name, st, lastOne && typeof ok !== "boolean", view, ok));
       });
     });
     if (ui.blocks.children.length === 1) ui.blocks.append(el("div", "banner", "No steps yet. They show here as the agents work."));
@@ -118,7 +127,7 @@ export const CLIENT_END = `  // ---- the header and the NOW strip ----
     ui.tlSum = el("div", "tl-sum");
     ui.hours = el("div", "hours");
     var legend = el("div", "legend");
-    [["var(--live)", "working"], ["var(--done)", "done"]].forEach(function (k) {
+    [["var(--live)", "working"], ["var(--done)", "done"], ["var(--line-strong)", "quiet"]].forEach(function (k) {
       var s = el("span"), i = el("i");
       i.style.background = k[0];
       s.append(i, k[1]);
@@ -134,7 +143,7 @@ export const CLIENT_END = `  // ---- the header and the NOW strip ----
     var agentSegs = agentSegments(view.agents || [], nowMs);
     if (!agentSegs.length) { ui.hours.append(el("p", "empty", "No background agent has run in this project yet.")); return; }
     var begin = Math.min.apply(null, agentSegs.map(function (g) { return g.from; }));
-    var parts = [["On shift", durationText(nowMs - begin)], ["Agents", agentsWorking(view.agents) || agentSegs.length + " finished"]];
+    var parts = [["On shift", durationText(nowMs - begin)], ["Agents", agentsWorking(view.agents) || finishedCount(view.agents)]];
     parts.forEach(function (p) { var s = el("span"); s.append(p[0] + " ", el("b", null, p[1])); ui.tlSum.append(s); });
     var headRow = el("div", "hr head"), marks = el("div");
     [":00", ":15", ":30", ":45"].forEach(function (m) { marks.append(el("span", null, m)); });

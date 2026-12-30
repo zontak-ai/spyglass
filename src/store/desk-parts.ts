@@ -61,13 +61,13 @@ export function partsOf(src: Source, nowMs: number): Parts[] {
       title: w.title ?? `agent ${w.agentId.slice(0, 6)}`,
       ticket: null,
       folder: src.rootOf(place.folder)?.root ?? place.folder,
-      recent: w.recent,
+      recent: w.recent.map((s) => s.what),
       steps: w.steps,
       startedAt: w.startedAt,
       lastAt: w.lastAt,
       working: !w.ended,
       // Its session's trouble stops only the work in progress: an agent that finished is not held up by it.
-      trouble: mark?.trouble ?? (w.ended ? null : (src.sessions.get(w.parent)?.trouble ?? null)),
+      trouble: w.trouble ?? (w.ended ? null : (src.sessions.get(w.parent)?.trouble ?? null)),
       mark,
     });
   }

@@ -159,7 +159,7 @@ export class Board {
       now: nowRows(mine, project, nowMs)
         .sort((a, b) => b.at.localeCompare(a.at))
         .slice(0, 6),
-      agents: this.workers.rows(project, nowMs),
+      agents: this.workers.rows(project, nowMs, (id) => this.sessions.get(id)?.trouble ?? null),
       alerts: alertsOf(mine, project, nowMs),
     };
   }
