@@ -39,3 +39,9 @@ export type NightEvent =
     });
 
 export type ParseResult = { events: NightEvent[]; skipped: number };
+
+/**
+ * The tool with which a background agent hands its result back. Most agents end with it and write no closing answer
+ * (569 of 648 real logs, 2026-12-30), so its good result means the same as `turn.end`.
+ */
+export const HANDBACK_TOOL = "SubagentHandback";

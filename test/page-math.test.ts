@@ -1,7 +1,15 @@
 import { runInNewContext, Script } from "node:vm";
 import { describe, expect, it } from "vitest";
 import { boardPage } from "../src/web/index.js";
-import { agentSegments, agentsWorking, durationText, hourRows, PAGE_MATH } from "../src/web/page-math.js";
+import {
+  agentSegments,
+  agentsHeadline,
+  agentsWorking,
+  durationText,
+  finishedCount,
+  hourRows,
+  PAGE_MATH,
+} from "../src/web/page-math.js";
 
 const at = (hhmm: string) => `2026-10-24T${hhmm}:00.000Z`;
 const seg = (num: number, kind: string, from: string, to: string) => ({
@@ -74,9 +82,10 @@ describe("the page", () => {
 });
 
 describe("background agents on the board", () => {
-  const agent = (name: string, active: boolean, from: string | null, last: string) => ({
+  const agent = (name: string, active: boolean, from: string | null, last: string, ended = !active) => ({
     name,
     active,
+    ended,
     startedAt: from ? at(from) : null,
     lastAt: at(last),
   });
@@ -87,6 +96,17 @@ describe("background agents on the board", () => {
     expect(agentsWorking([agent("a", true, "01:00", "01:10"), agent("b", true, "01:00", "01:10")])).toBe(
       "2 agents working",
     );
+  });
+  it("says finished only of agents whose turn ended", () => {
+    const done = agent("a", false, "01:00", "01:10");
+    const quiet = agent("b", false, "01:00", "01:10", false);
+    expect([agentsHeadline([done]), finishedCount([done])]).toEqual(["all finished", "1 finished"]);
+    expect([agentsHeadline([done, quiet]), finishedCount([done, quiet])]).toEqual(["none working", "1 of 2 finished"]);
+    expect(agentsHeadline([done, agent("c", true, "01:00", "01:10")])).toBe("1 agent working");
+    expect(agentSegments([quiet], Date.parse(at("02:00")))[0]).toMatchObject({
+      kind: "quiet",
+      to: Date.parse(at("01:10")),
+    });
   });
   it("draws a working agent up to now and a finished one up to its last step, and skips one that never stepped", () => {
     const now = Date.parse(at("02:00"));

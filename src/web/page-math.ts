@@ -16,12 +16,23 @@ export function durationText(ms: number | null): string {
   return h ? `${h}h ${String(m).padStart(2, "0")}m` : `${m}m ${String(s % 60).padStart(2, "0")}s`;
 }
 
-type PageAgent = { name: string; active: boolean; startedAt: string | null; lastAt: string };
+type PageAgent = { name: string; active: boolean; ended: boolean; startedAt: string | null; lastAt: string };
 
 /** "3 agents working", "1 agent working", or "" when none is active. */
 export function agentsWorking(agents: PageAgent[]): string {
   const n = agents.filter((a) => a.active).length;
   return n ? `${n} ${n === 1 ? "agent" : "agents"} working` : "";
+}
+
+/** The headline of the list: how many work; "all finished" only when every turn really ended. */
+export function agentsHeadline(agents: PageAgent[]): string {
+  return agentsWorking(agents) || (agents.every((a) => a.ended) ? "all finished" : "none working");
+}
+
+/** The timeline's count when none works: "3 finished", or "2 of 3 finished" when one only went quiet. */
+export function finishedCount(agents: PageAgent[]): string {
+  const n = agents.filter((a) => a.ended).length;
+  return n === agents.length ? `${n} finished` : `${n} of ${agents.length} finished`;
 }
 
 /** Each background agent that took a step as a span of time (negative numbers: they are not tickets). */
@@ -33,7 +44,7 @@ export function agentSegments(agents: PageAgent[], nowMs: number) {
       return {
         num: -1 - i,
         label: a.name,
-        kind: a.active ? "live" : "done",
+        kind: a.active ? "live" : a.ended ? "done" : "quiet",
         from,
         to: Math.max(from, a.active ? nowMs : Date.parse(a.lastAt) || from),
       };
@@ -78,5 +89,5 @@ export function hourRows(
  */
 export const PAGE_MATH = [
   "var __name = function (f) { return f; };",
-  ...[durationText, agentsWorking, agentSegments, hourRows].map((f) => f.toString()),
+  ...[durationText, agentsWorking, agentsHeadline, finishedCount, agentSegments, hourRows].map((f) => f.toString()),
 ].join("\n");

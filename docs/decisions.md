@@ -4,6 +4,16 @@ Every choice that shapes the project, as a tree: a question, the branch taken, w
 marked **OPEN** waits for an answer; answering it can change the branches under it. Claude adds a node whenever a choice
 is made, in the same commit as the change. Rule 1 applies to every node: the right fit for the job, not habit.
 
+## The board says finished only of what finished (2026-12-30, #100)
+
+- **An agent has four states: working, finished, stopped, quiet.** Finished needs its turn's end in the log, or a good
+  result of the tool `SubagentHandback` (569 of 648 real agents end with it and write no closing answer); stopped
+  names the trouble; quiet says since when and with which step. Ten minutes without a step prove nothing: one long
+  command looks the same as a run that was cut off.
+- **Its session's trouble explains an agent's silence only when it came after the agent's last step.**
+- **A step is marked by its result:** "✓", "✗ failed", or no mark when no result is known.
+- `GET /agents` did not change (its golden file is the same byte for byte).
+
 ## Spyglass says when it cannot use the logs (2026-12-30, #101)
 
 - **1,000 lines in a row without one event, not "most lines skipped".** 43% of the lines of real logs on one computer and
