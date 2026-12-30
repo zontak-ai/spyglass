@@ -50,6 +50,7 @@ Timeline draws a bar each, and the start page lists projects that only helpers t
 ## 6. Version 1 scope (the MVP)
 
 **In:**
+
 1. **Now:** every Claude Code session active in the last 10 minutes, one row each: project, branch, what it is doing right now ("Editing src/lib/day-nav.ts", "Running npm run ci"), and how long ago. It updates live (under 2 seconds after the log changes). A step with nothing after it for 10 minutes is no longer "now". A "STOPPED" line stays until a session takes a step in the project after it, at most 12 hours (for a usage limit: 12 hours after its reset).
 2. **Session detail:** click a session to see its steps as a timeline: reads, edits, commands, test results, in order, with times.
 3. **Background agents:** each project's board lists the background agents working in it (section 5b). Multi-agent
@@ -66,6 +67,7 @@ Timeline draws a bar each, and the start page lists projects that only helpers t
 7. **Settings without a settings screen:** an optional `spyglass.config.json` (port, which projects to watch, which to hide) with safe defaults; the page shows where the file lives.
 
 **Out (not in version 1, on purpose):**
+
 - Watching GitHub pull requests and CI runs (version 2).
 - Controlling agents (pausing, stopping): version 1 only watches.
 - **Night run (version 2, the owner's idea, 2026-10-23):** Spyglass starts the night's work itself. **By default it
@@ -131,6 +133,7 @@ next real step.
 ## 9. How we know it works (scenarios)
 
 Each scenario is an automated test that feeds real-shaped log lines in and checks what the page state shows.
+
 1. **A session starts:** a new log file appears; within 2 seconds "Now" shows the project, branch and "Starting".
 2. **A session works:** it reads a file, edits it, runs `npm test`; the session timeline shows Read, Edit, Command, Result in that order, with the file names and the exit status.
 3. **Two projects at once:** two projects work at the same time; each board shows only its own project's sessions and
@@ -152,6 +155,7 @@ Each scenario is an automated test that feeds real-shaped log lines in and check
 ## 10. Guardrails (quality, from the first commit)
 
 Claude writes most of the code; these keep it from drifting into a mess on a long project.
+
 1. Strict TypeScript; Biome as linter and formatter.
 2. A rules script: no `@ts-ignore`, no `any`, no TODO without a ticket number, no file writes under the Claude Code folder, no hard-coded personal paths.
 3. An architecture test that enforces the one-way layers (section 7).

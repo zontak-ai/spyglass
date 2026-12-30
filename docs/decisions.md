@@ -282,6 +282,7 @@ is made, in the same commit as the change. Rule 1 applies to every node: the rig
 ## Forge's Agents tile (issue 14, 2026-11-13)
 
 Forge was Day Shift; the identifiers (`store/day-shift.ts`, `DayShiftAgents`) and the copied issue keep the old name.
+
 - **A second route, not a second shape on `/agents`.** Forge defined its own contract (`role`, `worksOn`,
   `startedAt`, `limitMinutes`; copied to `test/fixtures/day-shift-agents-contract.txt`), which differs from board-kit's
   `Agents`. So `GET /api/agents` serves it and `/agents` stays exactly as it was. `store/day-shift.ts` is the only file

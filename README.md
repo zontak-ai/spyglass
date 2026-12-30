@@ -30,6 +30,7 @@ Then open http://localhost:4400. The terminal shows the same steps, one line eac
 ## What it reads and writes
 
 Spyglass runs on your own computer. It has no accounts, no server and no telemetry: **nothing leaves your computer.**
+
 - It **reads** Claude Code's logs in `~/.claude/projects`, and nothing else.
 - It **writes** only to `~/.nightshift`: its history (`nightshift.db`) and your project list (`projects.json`).
 - The service listens on 127.0.0.1 only and answers only pages on this computer.
